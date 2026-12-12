@@ -34,26 +34,47 @@ Pick the case that matches your workload; if your workload is small (which it pr
 
 #### Section 1 — Shape
 
-Name your team size + region strategy. Justify in two sentences against chapter 03 section 1:
+Name your team size + region strategy. Justify in two sentences against chapter 03 §1. The section slugs below are the parse contract — reproduce them as sub-headings so a reviewer can locate each fact without reading prose:
 
-- If single-region, how do you cap overnight pages?
-- If FTS, how many engineers per region, what is the hand-off cadence?
+| Slug | Content |
+|---|---|
+| `case` | One of `case-a` (4–6 engineers, single-region) / `case-b` (7–12 engineers, single-region or early FTS) / `case-c` (≥ 13 engineers, FTS-eligible). |
+| `headcount` | Integer engineer count available for the rotation, excluding managers and SMEs not in the pager fan-out. |
+| `region_strategy` | One of `single-region` / `fts-two-region` / `fts-three-region`. The three canonical FTS region triples named in chapter 03 §1 are `americas,emea,apac`; name yours if you deviate. |
+| `overnight_cap_mechanism` | Required when `region_strategy = single-region`. Names how you cap overnight pages below the SRE Book's "≤ 2 interrupts per overnight shift" threshold ([SRE Book Ch. 11 — Being On-Call](https://sre.google/sre-book/being-on-call/)). Examples: auto-remediation surface list, change-window freeze, provider-status silencing. |
+| `handoff_cadence_hours` | Required when `region_strategy` is FTS. The 8–12 hour window from chapter 03 §1; name your value and the reason for the choice. |
+| `pager_tuning_precondition` | Required for *any* FTS proposal. One of `tuned` (business-hours actionable-rate ≥ 70% and ≤ 2 actionable pages per 24h sustained four weeks) / `not-tuned` (→ do not split; stay single-region and tune first). This encodes the chapter's "did you tune the pager before splitting?" anti-pattern test. |
 
-Explicitly address the "did you tune the pager before splitting?" test from the chapter.
+A `case-a` plus `region_strategy = fts-two-region` combination is a parse error — flag it and revert to single-region. The chapter's "common anti-pattern" ("splitting into FTS before page volume is tuned") is what this field blocks.
 
 #### Section 2 — Three roles
 
-Per chapter 03 section 2, write:
+Per chapter 03 §2, write one sub-section per role — `primary`, `secondary`, `incident-commander` — in that exact order. Each sub-section is a half-paragraph job description your rotation member will read on their first shift, followed by a four-field parse contract so a reviewer can diff numeric SLAs without reading prose:
 
-- **Primary** — pager-holder, response-time SLO (MTTA numbers), triage boundary (when does a page become an incident?). The chapter's defaults are MTTA ≤ 5 min business hours / ≤ 15 min overnight, and "declare incident if the page is not resolved within 30 min of triage" — reproduce these numbers or state your deviation.
-- **Secondary** — backup response-time SLO, when do they engage, how do they coordinate with the primary during an incident. The chapter's defaults are the 10-min pager fan-out window from primary if unacknowledged, plus the rolling-incident-shadow function — reproduce or state your deviation.
-- **Incident commander** — rotation shape (shared with other teams? dedicated?), when is the IC paged, what is their authority in the three-way spend decision from exercise 02.
+| Field | Applies to | Chapter default | Notes |
+|---|---|---|---|
+| `mtta_business_hours_minutes` | primary | `5` | Reproduce or state per-team deviation with reason. |
+| `mtta_overnight_minutes` | primary | `15` | Reproduce or state per-team deviation with reason. |
+| `incident_declaration_threshold_minutes` | primary | `30` | "Declare incident if the page is not resolved within this window of triage" (chapter 03 §2). |
+| `fanout_window_minutes` | secondary | `10` | Pager fan-out from primary to secondary if unacknowledged. |
+| `secondary_shadow_function` | secondary | `rolling-incident-shadow` | Reproduce or state alternative (e.g., `adjacent-oncall-rollup`). |
+| `ic_rotation_scope` | incident-commander | `shared-across-sre-and-adjacent-senior` | One of `dedicated-sre` / `shared-across-sre-and-adjacent-senior` / `shared-cross-org`. |
+| `ic_paging_trigger` | incident-commander | `on-declared-incident` | Names the condition that pages the IC — not every page escalates. |
+| `ic_authority_on_budget_spend` | incident-commander | `arbiter-of-three-way-canary-feature-refactor-split` | References the three-way spend decision from exercise 02; the IC is the arbiter when the budget bands collide with in-flight change traffic. |
 
-For each role, write a half-paragraph job description your rotation member will read on their first shift.
+Each role's half-paragraph description must weave in that role's fields — a role whose description does not cite its own numeric SLA is incomplete. The IC sub-section must name the exception-grant authority from exercise 02 §7 (the IC is the grantor during an in-incident exception); if your exercise 02 output assigned that authority elsewhere, document the deviation here.
 
 #### Section 3 — Escalation ladder (model-aware)
 
-A table with eight rows, one per symptom class from chapter 03 section 5. Columns: `symptom` → `SRE-side triage steps` → `when to escalate` → `which peer SME to page` → `how to page them`.
+A table with eight rows, one per symptom class from chapter 03 §5. The column slugs are the parse contract — a downstream review tool diffs the rows against the eight-symptom / seven-peer-SME contracts below:
+
+| Column | Content |
+|---|---|
+| `symptom` | One of the eight slugs from the parse contract below. |
+| `sre_side_triage_steps` | The reversible first-pass steps the primary runs before escalation — ≤ three bullet-length steps per row. |
+| `escalation_trigger` | The explicit condition that escalates (chapter 03 §2 default: "unresolved 30 min after triage" for incident declaration; name the per-symptom condition — e.g., "XID 79 confirmed on ≥ 2 pods in the pool" for `gpu-fault`). |
+| `peer_sme` | Exactly one slug from the seven-slug controlled vocabulary below. |
+| `page_channel` | The specific channel / rotation handle (e.g., `PagerDuty rotation inference-engine-sme`, `Slack #ai-infra-engine-oncall`). `TBD-<peer>` is an acceptable placeholder with a follow-up note; "the inference-engine peer" is not. |
 
 The eight symptom classes to cover (reproduced from chapter 03 §5 as the parse contract — the table must contain one row per symptom):
 
@@ -84,7 +105,15 @@ Fill in the actual names / channels / rotations for your team — "Slack `#ai-in
 
 #### Section 4 — On-call-health metrics
 
-A dashboard spec table with one row per metric from chapter 03 section 4. Required columns: `metric` → `source` → `target` → `review trigger` → `owner`.
+A dashboard spec table with one row per metric from chapter 03 §4. The column slugs are the parse contract so the review-cadence ritual (exercise 02 §6) can locate each metric by name:
+
+| Column | Content |
+|---|---|
+| `metric` | Exactly one of the four slugs in the parse contract below. |
+| `source` | The system or survey that emits the number. Draw from the controlled vocabulary: `pagerduty-analytics`, `opsgenie-reports`, `grafana-oncall`, `google-form-shift-survey`, `pagerduty-postmortem-dropdown`, `ticket-closure-dropdown`. Pre-existing systems are preferred over new surveys; a self-report form that nobody fills in is worse than a coarser auto-collected number. |
+| `target` | Numeric or band. Reproduce the chapter default or state the per-team deviation with reason. |
+| `review_trigger` | The condition that escalates to a pager-tuning or shape-review action. Must name the window length (e.g., "two consecutive weeks"). |
+| `owner` | The accountable role, not a rotation. Draw from: `sre-engineering-manager`, `sre-tech-lead`, `sre-slo-review-chair`. Per the chapter, the metrics owner is not the rotation member being measured. |
 
 The four metrics to cover (parse contract — one row per metric, exact slugs):
 
@@ -108,15 +137,52 @@ For each row, name the `source` (which system or survey emits the number — Pag
 
 #### Section 5 — Paging policy
 
-Enumerate the five paging-policy rules from chapter 03 section 6, specialized to your SLOs from exercise 01. Reproduce the rule list verbatim as sub-headings so the policy is scannable at 03:00:
+Enumerate the five paging-policy rules from chapter 03 §6, specialized to your SLOs from exercise 01. Reproduce the rule list verbatim as sub-headings — the slugs are the parse contract so the policy is scannable at 03:00 and so a downstream reviewer can diff each rule independently:
 
-1. **Burn-rate alert thresholds** — the fast / medium / slow numbers, keyed to each SLO from exercise 01 (e.g., 14.4×/1h, 6×/6h, 1×/3d for an availability SLO; rederived per SLO per the [SRE Workbook, Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/) table).
-2. **Multi-window silencing** — the second-window requirement for each alert (fast-burn must *also* satisfy the medium-burn window before the page fires).
-3. **Correlated-signal silencing** — the implementation of the exercise-02 reconciliation rule inside the paging layer. Name the correlation window (the chapter uses 2h; name yours), the suppression rule (which alert is silenced and which fires as the incident), and the IC role as the correlated-vs-independent arbiter.
-4. **Provider-status ingestion** — which provider status pages are ingested, through what channel. Name each provider you consume (OpenAI, Anthropic, Google, AWS, Azure, or the specific subset for your workload) and the integration path (status-page webhook → paging stack, or scraped feed → correlation engine).
-5. **Change-window routing** — how a declared deploy / model-promotion / prompt change window disables or re-routes the alerts on the burning surface for its duration. Name the declaration mechanism (a deploy tag, a PR label, a manual on-call command) and the default window length.
+1. **`burn-rate-alert-thresholds`** — the fast / medium / slow numbers, keyed to each SLO from exercise 01 and derived per the [SRE Workbook, Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/) "Multiwindow, Multi-Burn-Rate Alerts" table. The three-rule contract is fixed; reproduce the multipliers per SLO:
 
-Each rule is one short paragraph; the primary on-call must be able to scan the whole policy in under three minutes.
+   | Rule | Long window | Short window | Burn-rate multiplier | Severity |
+   |---|---|---|---|---|
+   | `fast-burn` | 1h | 5m | `14.4 × (1 - target)` | `page` |
+   | `medium-burn` | 6h | 30m | `6 × (1 - target)` | `page` |
+   | `slow-burn` | 3d | 6h | `1 × (1 - target)` | `ticket` |
+
+   Cost SLIs omit `fast-burn` (chapter 02 §4; the cost SLO is a negotiation signal, not a halt signal). Quality SLIs *must* use the two-window guard — single-window burn-rate alerts on constructed judge signals produce the actionable-rate collapse chapter 03 §4 warns against.
+
+2. **`multi-window-silencing`** — the second-window requirement for each alert: the fast-burn rule fires only when *both* the 1h and 5m windows breach the multiplier; the medium-burn rule fires only when *both* the 6h and 30m windows breach. Name the implementation mechanism (`and` composition in PromQL, or the paging-platform's native two-window alert). No single-window page is allowed to reach the primary.
+
+3. **`correlated-signal-silencing`** — the implementation of the exercise-02 reconciliation rule inside the paging layer. The four fields below are the parse contract — fill each:
+
+   | Field | Default | Notes |
+   |---|---|---|
+   | `correlation_window_hours` | `2` | The chapter default; name yours if you deviate (1h = tighter, 4h = wider). |
+   | `suppression_rule` | `silence-dependent-fire-primary-as-incident` | Which alert is silenced and which fires as the incident. Name the dependency direction (e.g., "if availability SLI and quality SLI burn within window, silence quality-burn page and fire availability-burn as the incident, because quality is downstream of availability"). |
+   | `arbiter_role` | `incident-commander` | The role that decides correlated-vs-independent. Must match the `ic_rotation_scope` field from Section 2. |
+   | `handoff_runbook_url` | — | Placeholder path acceptable (e.g., `runbooks/correlated-burn-triage.md`); the point is the arbiter is never asked without one. |
+
+4. **`provider-status-ingestion`** — which provider status pages are ingested, through what channel. Name each provider from the controlled vocabulary below (one row per provider actually on your workload's critical path — do not list providers you do not depend on):
+
+   ```
+   - openai                (status.openai.com)
+   - anthropic             (status.anthropic.com)
+   - google-genai          (status.cloud.google.com — Vertex / Gemini section)
+   - aws                   (health.aws.amazon.com)
+   - azure                 (status.azure.com)
+   - azure-openai          (status.azure.com — Azure OpenAI Service section)
+   - self-hosted-fleet     (internal status board; use when you serve from your own fleet only)
+   ```
+
+   Per provider, name the integration path — one of `status-page-webhook-to-paging-stack`, `rss-feed-to-correlation-engine`, `scraped-feed-to-correlation-engine`, or `manual-slack-rebroadcast` (the last is a gap, not a solution; flag it).
+
+5. **`change-window-routing`** — how a declared deploy / model-promotion / prompt change window disables or re-routes the alerts on the burning surface for its duration. The three fields below are the parse contract:
+
+   | Field | Content |
+   |---|---|
+   | `declaration_mechanism` | One of `deploy-tag`, `pr-label`, `manual-on-call-command`, `change-management-api-call`. |
+   | `default_window_length_minutes` | The default duration (chapter does not fix a number; name yours and justify). |
+   | `routing_target` | One of `deployer-oncall` (the deploy owner takes the alert; the primary is the escalation), `silenced-with-timeout` (alert is suppressed for the window but auto-restored), `continues-to-primary-with-deploy-context` (no re-route; the alert annotation carries the deploy ID). The chapter default per §6 is `deployer-oncall`. |
+
+Each rule is one short paragraph beyond the parse-contract table; the primary on-call must be able to scan the whole policy in under three minutes.
 
 ### Artifact 2 — Hand-off checklist template
 
@@ -131,18 +197,18 @@ A six-section Markdown template matching chapter 03 section 3, ready to be copy-
 6. recent-post-incident-actions
 ```
 
-Each section has a short prompt (one or two lines of italic guidance) naming the fields the outgoing on-call fills in. The suggested per-section fields are:
+Each section has a short prompt (one or two lines of italic guidance) naming the fields the outgoing on-call fills in. The per-section field schemas are the parse contract — a downstream hand-off tracker (and the stretch-goal simulation drill) reads these fields:
 
-| Section | Suggested fields |
-|---|---|
-| `open-incidents` | Incident ID · current state · next action · next-action owner · expected resolution time |
-| `open-pages` | Alert name · firing-since · resolved-but-not-root-caused? · notes |
-| `known-bad-state` | Component · nature of the degradation · intentional vs awaiting fix · expected normalization time |
-| `in-flight-changes` | Change ID · type (deploy / model promotion / prompt / provider route) · owner · window |
-| `slo-budget-state` | Each SLO at < 50% budget remaining · current band from exercise 02 |
-| `recent-post-incident-actions` | Fix landed · affected surface · window the fix could still produce confused behaviour |
+| Section | Required field slugs | Field notes |
+|---|---|---|
+| `open-incidents` | `incident_id`, `current_state`, `next_action`, `next_action_owner`, `expected_resolution_time` | `current_state` draws from the vocabulary `investigating` / `mitigating` / `monitoring` / `awaiting-vendor` — the four states most teams see in practice. `expected_resolution_time` is an ISO-8601 timestamp or the explicit `unknown`. |
+| `open-pages` | `alert_name`, `firing_since`, `resolved_but_not_root_caused`, `notes` | `firing_since` is ISO-8601; `resolved_but_not_root_caused` is a boolean. A page that has been firing > 24h without an incident declaration is a hand-off smell — flag it in `notes`. |
+| `known-bad-state` | `component`, `nature`, `intentional_or_awaiting_fix`, `expected_normalization_time` | `intentional_or_awaiting_fix` is one of `intentional` / `awaiting-fix`. Required; a known-bad state without this field produces the "incoming on-call pages on expected noise" failure mode chapter 03 §3 warns about. |
+| `in-flight-changes` | `change_id`, `type`, `owner`, `window` | `type` draws from `deploy` / `model-promotion` / `prompt-template` / `provider-route` / `capacity-reshape` / `config-flag-flip`. `window` is an ISO-8601 interval. |
+| `slo-budget-state` | `slo`, `budget_remaining_pct`, `current_band` | One row per SLO at `< 50%` budget remaining. `current_band` references the exercise-02 band slugs (reproduce whichever slug set you used — `band-1` through `band-4` if you followed the mod-103 convention, or your own named bands). SLOs above 50% are omitted to keep the hand-off scannable. |
+| `recent-post-incident-actions` | `fix_landed`, `affected_surface`, `confused_behavior_window` | `confused_behavior_window` is an ISO-8601 interval naming how long the fix could still produce surprising behaviour (cache rewarm, metric lag, etc.); the incoming on-call uses this to disambiguate fresh pages against the burning surface from residual noise. |
 
-The template is a fillable form — placeholders in `<angle brackets>`, inline guidance in short italics, no example data baked in. Target a 3-minute fill time; a template that takes 15 minutes to complete will be skipped.
+The template is a fillable form — placeholders in `<angle brackets>`, inline guidance in short italics, no example data baked in. Empty sections are written as the literal `_none_` (not deleted — deleted sections are indistinguishable from "outgoing on-call forgot"). Target a 3-minute fill time; a template that takes 15 minutes to complete will be skipped.
 
 ## Starter guidance
 
@@ -154,12 +220,12 @@ The template is a fillable form — placeholders in `<angle brackets>`, inline g
 ## Acceptance criteria
 
 - Markdown file is self-contained and ≤ 2000 words total across both artifacts.
-- Rotation shape named with justification against the "did you tune the pager before splitting?" test.
-- Three roles each have a half-paragraph job description, and each cites the specific MTTA / fan-out / incident-declaration numbers from chapter 03 §2 (or documents the per-team deviation).
-- Escalation ladder has one row per symptom from the eight-class list in Section 3, and each `which peer SME to page` entry draws from the seven-slug controlled vocabulary in the same section.
-- On-call-health dashboard reproduces the four metrics (`page-volume`, `actionable-rate`, `sleep-disruption`, `cognitive-load`) with specific `source`, `target`, `review trigger`, and `owner` filled per row.
-- Paging policy enumerates all five rules from chapter 03 §6 as named sub-headings, and the correlated-signal rule explicitly encodes the exercise-02 reconciliation rule (correlation window, suppression rule, IC-as-arbiter).
-- Hand-off checklist template contains the six sections from Artifact 2 in the exact order and slugs given, with per-section placeholder fields — no "fill in later" placeholders in required sections.
+- Section 1 (Shape) names all six parse-contract fields (`case`, `headcount`, `region_strategy`, `overnight_cap_mechanism` or `handoff_cadence_hours`, `pager_tuning_precondition`), and the `pager_tuning_precondition` value is `tuned` for every FTS proposal.
+- Section 2 (Three roles) contains a half-paragraph job description per role in the order `primary` / `secondary` / `incident-commander`, and each sub-section cites its role-specific numeric fields from the parse-contract table. The IC sub-section names the exception-grant authority from exercise 02 §7 (or documents the deviation).
+- Section 3 (Escalation ladder) has one row per symptom from the eight-class list, each row's `peer_sme` entry draws from the seven-slug controlled vocabulary, and each row's `page_channel` names a specific handle (or a `TBD-<peer>` placeholder with a follow-up note — "the inference-engine peer" is not acceptable).
+- Section 4 (On-call-health) reproduces the four metrics (`page-volume`, `actionable-rate`, `sleep-disruption`, `cognitive-load`) in exact slug form, with each row's `source` drawn from the controlled vocabulary and each row's `owner` naming an accountable role (not a rotation).
+- Section 5 (Paging policy) enumerates all five rules from chapter 03 §6 in the exact slug form (`burn-rate-alert-thresholds`, `multi-window-silencing`, `correlated-signal-silencing`, `provider-status-ingestion`, `change-window-routing`). The `burn-rate-alert-thresholds` table is populated with per-SLO multipliers; the `correlated-signal-silencing` section fills all four fields (`correlation_window_hours`, `suppression_rule`, `arbiter_role`, `handoff_runbook_url`) and names the IC role matching Section 2's `ic_rotation_scope`; the `provider-status-ingestion` list draws from the seven-slug provider vocabulary; the `change-window-routing` section names a `declaration_mechanism` from its four-slug vocabulary.
+- Artifact 2 (Hand-off checklist) contains the six sections from the parse contract in exact order and slugs (`open-incidents`, `open-pages`, `known-bad-state`, `in-flight-changes`, `slo-budget-state`, `recent-post-incident-actions`), with each section's placeholder fields present using the field slugs from the schema table. Empty sections are the literal `_none_`, not deleted.
 - A new team member can read both artifacts in 15 minutes and understand how the rotation works.
 
 ## Stretch goals
