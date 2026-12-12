@@ -106,6 +106,42 @@ The fixture-class controlled vocabulary the `Fixture-class` column selects from:
 
 A root cause or fixture class that does not fit the list is marked `other` with a short justification, and is nominated as a candidate taxonomy entry at the next quarterly joint retrospective (chapter 02 §5).
 
+The two remaining controlled vocabularies the template exposes as selectable lists:
+
+```
+# Status (chapter 02 §2.1)
+- Draft
+- In review
+- Published
+
+# Owning-function (chapter 02 §2.5)
+- AI SRE
+- Security
+- AI SRE + Security   # signing actions only
+```
+
+#### Reference template skeleton
+
+The template file substitutes into the skeleton below. A reviewer walks the file top-to-bottom and matches each `##` heading against the parse contract; a missing heading, a renamed slug, or an out-of-order section is a parse error, not a stylistic variation. The downstream joint-retro dashboard (stretch goal; chapter 02 §5 input) reads the file by section slug.
+
+**Frontmatter / `## header`** — the eight-field block from §2.1 as fillable placeholders. Field names (`Incident`, `Shape`, `Primary surface(s)`, `AI SRE co-author`, `Security co-author`, `Legal reviewer (if triggered)`, `Status`, `Window (UTC)`) are the parse contract — do not rename. `Shape` renders as the selectable list `{A, B, C, other}`; `Primary surface(s)` as the multi-select list `{reliability, defensive, compliance, multiple}`; `Status` as the three-slug list `{Draft, In review, Published}`. Both co-author fields and the legal-reviewer field accept a name or a role-handle; the legal-reviewer field carries the literal string `n/a` when no compliance trigger fires.
+
+**`## narrative`** — one text, past tense, actor-role voice. Each timeline entry is a pair of consecutive lines: the observation line carries an `HH:MM:SS UTC` timestamp, a metric or event, and a dashboard / contract source citation (link or `kb://` reference); the inference line names what the observation implies for this incident. The two lines are visually paired (adjacent, no blank line between them); successive timeline entries are separated by a blank line. The chapter 02 §2.2 worked example is the pattern — sentences of the form "X was Y because Z" fail the parse. The narrative closes with two signature lines — `Signed: <AI SRE co-author>, AI SRE` and `Signed: <Security co-author>, Security`. Named individuals appear only in the header, in the signature lines, and in action-item `owner` cells; narrative actors are role handles (`the on-call AI SRE`, `the classifier deploy pipeline`) per chapter 02 §6.
+
+**`## ai-sre-detail`** — italic authoring guidance below the heading: *AI SRE co-author's voice; reliability facts — SLO burns, runbook firings, mitigations tried, mitigations that failed.* Body is fillable.
+
+**`## security-detail`** — italic authoring guidance below the heading: *Security co-author's voice; defensive facts — controls affected, controls bypassed, alerts fired, alerts missed, classifier / policy decision-log excerpts for the window.* Body is fillable.
+
+**`## joint-detail`** — italic authoring guidance below the heading: *Both co-authors, written to the seam. Shape A → "classifier deploy vs. serving SLO alarm" seam; Shape B → "fallback contract vs. defensive-parity requirement" seam; Shape C → "ingest discipline vs. serving/defensive surface" seam.* Body is fillable. This section is present on the template even when a single-function incident retro would elide it — on single-function retros the body is the literal string `n/a — single-function incident`.
+
+**`## root-cause`** — one entry from the fifteen-slug extended taxonomy (eight base + seven joint) reproduced above as a selectable list. An `other` value carries a one-sentence justification on the next line and is nominated as a candidate taxonomy entry to the quarterly joint retro (chapter 02 §5).
+
+**`## action-items`** — a table with the six column slugs in the fixed order `id | action | owner | owning_function | due | fixture_class`. `id` carries the `AI-` / `SEC-` / `JOINT-` prefix matching `owning_function`. `owning_function` is one of the three slugs reproduced above; `AI SRE + Security` is reserved for signing actions per chapter 02 §2.5 rule 1 — implementation actions are decomposed into function-owned sub-items. `due` is an ISO date whose distance from the incident day is expressed in days or weeks. `fixture_class` is one of the nine-slug vocabulary or `other` with justification.
+
+**`## lessons`** — two subsections in fixed order: `### shared` first (3–6 bullets) and `### function-specific` second (bullets, may be empty). Chapter 02 §2.6 ordering is load-bearing — a joint retro whose function-specific lessons swallow the shared block is a document the shape failed to produce. When no function-specific lesson exists, the subsection carries the literal string `n/a` rather than being omitted.
+
+Sections are not optional. The two multi-row sections (`## action-items`, `## lessons` → `### shared`) are authored as tables / bullets, not prose paragraphs; prose is not diffable row-by-row by the downstream tracker.
+
 The template is written as a fillable form — placeholders in `<angle brackets>`, inline guidance in short italics, no example data. Example data belongs in Part 2.
 
 ### Part 2 — Worked examples
@@ -150,6 +186,24 @@ Each commitment lands as a named section in the workflow document so the signing
 | `legal-review` | Trigger conditions (chapter 03 of this module; chapter 06 of `mod-108`). Named legal reviewer role. Timebox for the review. Rule that for incidents without a legal trigger, publication to the two-function archives does not wait on legal per chapter 02 §6. |
 | `quarterly-joint-retro` | Scheduled cadence (quarter-grain). Attendees (both function leads; the shared stakeholders from chapter 02 §4.3 distribution list). Readout format — the four questions from chapter 02 §5 (shape distribution, recurring seams, outstanding action items, candidate taxonomy entries). Single-page readout to function leaders as the input to the mod-114 cross-functional leadership cadence. |
 
+#### Reference workflow skeleton
+
+The workflow document substitutes into the skeleton below. Each of the six commitments is a top-level `##` heading with its kebab-case slug; a reviewer joins the parse-contract table's `Required fields` column to each section's body to check conformance. The signature footer is appended once at the end.
+
+**`## trigger-protocol`** — the chapter-06-of-`mod-108` crossover subset that nominates the incident (named here as a link or `kb://` reference, not restated); the shape-based page triggers drawn from `{shape-A-candidate, shape-B-candidate, shape-C-candidate, compliance-trigger-candidate}`; the paging rotation lines, one per function, each naming the pager-handle slug the IC uses within the first hour (both `ai-infra-security` on-call and the AI SRE on-call).
+
+**`## authorship-rules`** — default drafter rule (function holding primary incident command); co-author role-handle from the other function (role, not name); the inline-review commitment on the shared document; the rule that named individuals are co-authors and action-item owners, never narrative actors (chapter 02 §6).
+
+**`## drafting-cadence`** — four dated milestones as `###` subheadings in order: `### day-0` (timeline + narrative skeleton, both functions contribute), `### day-1-2` (function-specific detail blocks, root-cause draft, candidate action items), `### day-3` (joint review with both function leads, root cause classified, action items committed), `### day-5` (legal review if triggered, publication to both archives).
+
+**`## publication-rules`** — one document, one URL, one history; both archives link the same canonical; action items mirrored into each function's issue tracker retain the single canonical ID from the post-mortem.
+
+**`## legal-review`** — trigger conditions (links to chapter 03 of this module and chapter 06 of `mod-108`); the named legal-reviewer role-handle; the timebox for the review; the rule that for incidents without a legal trigger, publication to the two-function archives does not wait on legal (chapter 02 §6).
+
+**`## quarterly-joint-retro`** — scheduled cadence (quarter-grain, with a named anchor date — e.g., "first Tuesday of the quarter"); attendee role-handles (both function leads + chapter 02 §4.3 distribution list); readout format — the four questions from chapter 02 §5 as named `####` headings (`#### shape-distribution`, `#### recurring-seams`, `#### outstanding-action-items`, `#### candidate-taxonomy-entries`); single-page readout format for the mod-114 cross-functional leadership cadence.
+
+**Signature footer** (appended after `## quarterly-joint-retro`, not a seventh commitment) — two signature blocks, one per function lead. Each block carries three lines: `Signed: <role-handle or name>, <function lead role>`, `Date: <YYYY-MM-DD>`, and `Re-ratification: <cadence>` (default `annually, at the first quarterly joint retro of the calendar year`). A missing signature block means the workflow is unsigned; the function does not operate under an unsigned workflow (chapter 02 §4).
+
 The workflow is signed by the AI SRE function lead and the `ai-infra-security` lead. The signatures are themselves a preventive artifact. Signatures list role-handle or name, date of signing, and the review cadence at which the workflow itself is re-ratified (default: annually, at the first quarterly joint retro of the calendar year).
 
 ## Requirements
@@ -181,8 +235,10 @@ The workflow is signed by the AI SRE function lead and the `ai-infra-security` l
 
 - Two documents land in the exercise workspace: `joint-post-mortem-template.md` and `joint-post-mortem-examples.md`, plus the workflow commitment.
 - The template has all sections from chapter 02 §2 as fillable placeholders, each using the parse-contract field slugs / column slugs given in Part 1.
-- The header block carries all eight fields from §2.1 with the two controlled-vocabulary fields (`Shape`, `Primary surface(s)`) selectable from their reproduced slug sets.
+- The template file substitutes cleanly into the Part 1 reference template skeleton — the eight `##` headings (`header`, `narrative`, `ai-sre-detail`, `security-detail`, `joint-detail`, `root-cause`, `action-items`, `lessons`) appear in the fixed order, each detail block carries its italic authoring guidance, and no section is omitted.
+- The header block carries all eight fields from §2.1 with the three controlled-vocabulary fields (`Shape`, `Primary surface(s)`, `Status`) selectable from their reproduced slug sets.
 - The three detail blocks are labelled `ai-sre-detail`, `security-detail`, `joint-detail` and carry the voice-and-facts guidance from Part 1 as inline italics.
+- The narrative in each worked example follows the two-line observation / inference pairing format from the Part 1 reference skeleton — each timeline entry is a timestamped observation line (metric + source citation) immediately followed by an inference line, with blank lines between successive entries.
 - The three worked examples cover Shape A, B, C and each is substantive (≥ 600 words of content) with five or more action items.
 - Each worked example covers the chapter 02 §3 branch checklist for its shape — must-name facts, must-reference artifacts, and at least one action item in each of the expected action-item classes for that shape (with missing artifacts surfaced as gap-closing action items).
 - Every action item in the worked examples uses the six-column schema (`id`, `action`, `owner`, `owning_function`, `due`, `fixture_class`), with `owner` naming a human (name or role-handle), `due` expressed in days or weeks from the incident, and `fixture_class` drawn from the nine-class vocabulary (six base + three joint).
@@ -190,6 +246,8 @@ The workflow is signed by the AI SRE function lead and the `ai-infra-security` l
 - Each worked example uses at least one joint-specific fixture class (`contract`, `gate`, or `dashboard`).
 - Each worked example's narrative contains no sentence of the form "X was Y because Z" (observation and inference are separated per chapter 02 §2.2), and no narrative actor is a named individual.
 - The drafting cadence document is signed by both function leads (names or role-handles), lists each of the six required sections, and names a re-ratification cadence.
+- The workflow document substitutes cleanly into the Part 3 reference workflow skeleton — the six `##` section headings (`trigger-protocol`, `authorship-rules`, `drafting-cadence`, `publication-rules`, `legal-review`, `quarterly-joint-retro`) appear in that order; `drafting-cadence` uses the four dated `###` subheadings (`day-0`, `day-1-2`, `day-3`, `day-5`); and the signature footer carries two blocks each with the three required lines (`Signed`, `Date`, `Re-ratification`).
+- The `Status` field in the template header renders as the three-slug selectable list `{Draft, In review, Published}`. The `owning_function` column in the action-item table renders as the three-slug selectable list `{AI SRE, Security, AI SRE + Security}` with the compound value reserved for signing actions.
 - The extended root-cause taxonomy (eight base + seven joint categories) is reproduced in the template as a selectable list, matching the Part 1 reference block.
 - The fixture-class vocabulary (six base + three joint) is reproduced in the template as a selectable list, matching the Part 1 reference block.
 - The lessons block in the template orders `Shared` first and `Function-specific` second.
