@@ -38,7 +38,21 @@ Alternative sets are acceptable if they still cover the three categories. Justif
 
 ### Part 2 — Author the runbooks
 
-Each runbook is a Markdown file in a directory named `runbooks/` (or an equivalent location in the learner's environment). Each file begins with the YAML header from chapter 01 §4 (reproduced below as the parse contract) and includes all seven sections from chapter 01 §1 populated with environment-specific content:
+Each runbook is a Markdown file in a directory named `runbooks/` (or an equivalent location in the learner's environment). Each file begins with the YAML header from chapter 01 §4 (reproduced below as the parse contract) and includes all seven sections from chapter 01 §1, each introduced by a kebab-case `##` heading so a reviewer can walk the parse contract top-to-bottom. The section ordering and slugs are fixed:
+
+| # | Section slug (`##` heading) | Required blocks | Chapter 01 reference |
+|---|---|---|---|
+| 1 | *frontmatter* | YAML block, ten fields | §1.1 + §4 |
+| 2 | `detection-signals` | 2–5 signals, each with the four sub-fields (`name`, `shape`, `panel`, `expected_lag`) | §1.2 |
+| 3 | `confirm-checklist` | 4–6 rows, each with the three sub-fields (`question`, `system`, `answer_space`) | §1.3 |
+| 4 | `mitigation-menu` | 3–5 entries, each with the four tags (`blast_radius`, `reversibility`, `preconditions`, `time_to_effect`), ranked lowest-blast-radius-first | §1.4 |
+| 5 | `handoff` | `handoff_payload` YAML block (eight keys) plus the two explicit severity-escalation lines (SEV-3 → SEV-2 and SEV-2 → SEV-1) | §1.5 |
+| 6 | `user-communication` | One-paragraph status-page template with `<placeholder>` slugs, or the literal string `no-user-comms` with the reason slug (`internal-signal`, `legal-pr-owned-per-chapter-06`, `covered-by-related-runbook`) | §1.6 |
+| 7 | `fixture-backfeed` | 1–3 candidates from the chapter 05 §1 six-class vocabulary, each on its own line with the surface it lands on | §1.7 |
+
+Sections are not optional — a missing section is a parse error, not an omission. The multi-row sections (`detection-signals`, `confirm-checklist`, `mitigation-menu`) are authored as tables, not prose paragraphs; prose is not scannable at 03:00.
+
+The frontmatter YAML template:
 
 ```yaml
 ---
@@ -62,6 +76,13 @@ last_reviewed: <YYYY-MM-DD>
   - `peer_owner` draws from the chapter 07 peer-role slug set (reproduced from chapter 01 §3 usage — pick one; compound owners go in the handoff section, not the header): `ai-infra-inference-engineer`, `ai-infra-performance`, `ai-infra-platform`, `ai-infra-pipeline`, `ai-infra-ml-platform`, `ai-eval-engineer`, `ai-risk-engineer`, `ai-engineering`, `finops`, `serving-gateway-owner`.
   - `mod_105_class` draws from the ten failure classes in `mod-105` chapter 01 §2: `silent-output-drift`, `hallucination-rate-spike`, `toxic-output-blast`, `refusal-rate-spike`, `prompt-cache-cliff`, `retrieval-freshness-regression`, `agent-tool-call-cascade`, `judge-model-drift`, `provider-degraded-mode`, `policy-safety-regression`. If the runbook class has no matching `mod-105` entry (the infrastructure-path hardware runbooks typically do not), set the value to `n/a` and name the grounding chapter in the body.
   - `fixture_backfeed` draws from the six-class vocabulary in chapter 05 §1: `alert`, `canary-prompt-set`, `eval-case`, `load-shape`, `chaos-experiment`, `runbook-amendment`. List 1–3 candidates; the specific entries land in the Fixture back-feed section.
+  - `severity_ladder.sev2` and `severity_ladder.sev1` conditions draw from the trigger classes implicit in chapter 01 §3's example ladders. Each condition is one of the slugs below phrased in your workload's units (specific metric name, specific route tier) — not a free-text judgment like "if it gets worse":
+    - `slo-burn-window-crosses` — the SLI's SLO-burn alert (chapter 06 of `mod-103`) fires at a tighter window. Example: "1-h burn-rate alert fires on an SLO-committed route" (chapter 01 §4 reference).
+    - `scope-widens-beyond-cohort` — the symptom crosses from a single route / model / tenant to the fleet, to a shared surface, or to a top-tier revenue route (chapter 01 §3.1 and §3.3).
+    - `safety-classifier-event-confirmed` — a safety-adjacent sample is confirmed real (not a classifier false positive). Chapter 01 §3.6 escalates on first-confirmed event, not aggregation.
+    - `fallback-not-covering` — the primary mitigation fails and no redundancy absorbs the impact (chapter 01 §3.9).
+    - `external-signal-arrives` — press, regulator, bug bounty, support-queue spike, or exec channel surfaces the incident ahead of internal detection (chapter 01 §3.6).
+    - `correlated-runbook-fires` — a named related runbook (from the header's `related_runbooks` list) enters active state in the same window. Chapter 01 §3.3's cache-cliff / TTFT pairing is the canonical example.
 - **Detection signals.** Specific metric or query names. Not "the time-to-first-token metric" — the exact name, dashboard panel, or PromQL / LogQL / DataDog / Honeycomb-shaped query. Each signal entry carries the four sub-fields from chapter 01 §1.2 as its parse contract:
 
   | Sub-field | Content |
@@ -109,6 +130,43 @@ last_reviewed: <YYYY-MM-DD>
 - **User communication.** A one-paragraph status-page template with named placeholders, or an explicit statement that this class does not require user-facing communication. For safety-adjacent runbooks (`rb-toxic-output-blast`, `rb-weight-corruption`), note that legal / PR owns the externally visible statement per chapter 01 §3.6 and chapter 06.
 - **Fixture back-feed.** A one-line note gesturing to chapter 05's six-class decision tree with candidates specific to this runbook class. Name each candidate by its chapter 05 §1 class (`alert`, `canary-prompt-set`, `eval-case`, `load-shape`, `chaos-experiment`, `runbook-amendment`) and the surface it lands on.
 
+#### Reference runbook skeleton
+
+Every authored runbook substitutes into the skeleton below. If a section is missing from your file, or if its contents cannot be produced by filling in the slots here, the runbook does not conform to the parse contract. The skeleton is cross-referenced to the seven-section table at the top of Part 2.
+
+**Frontmatter** — YAML block with all ten fields from the §4 template above.
+
+**`## detection-signals`** — a table, one row per signal (2–5 total):
+
+| signal | name | shape | panel | expected_lag |
+|---|---|---|---|---|
+| 1 | `<exact metric identifier, or (proposed)>` | absolute-threshold / relative-to-baseline / z-score / EWMA-burn | `<named dashboard panel URL>` | `<expected delay, e.g., 30 s, 2 min, 15 min>` |
+
+**`## confirm-checklist`** — a table, one row per question (4–6 total), covering at minimum the five dimensions from chapter 01 §1.3 (`scope`, `correlation`, `baseline`, `upstream`, `downstream`):
+
+| # | question | system | answer_space |
+|---|---|---|---|
+| 1 | `<scope question>` | `<named system>` | yes / no / unknown |
+
+**`## mitigation-menu`** — a table, one row per mitigation (3–5 total), ranked lowest-blast-radius-first:
+
+| rank | mitigation | blast_radius | reversibility | preconditions | time_to_effect |
+|---|---|---|---|---|---|
+| 1 | `<lowest-blast-radius option>` | user / dev / fleet | one-command / coordinated-unwind | `<signal / state that makes this safe>` | `<duration>` |
+
+**`## handoff`** — the eight-key `handoff_payload` YAML block (same shape as in Part 2 above), followed by the two explicit severity-escalation lines:
+
+- SEV-3 → SEV-2 on `<explicit metric or state transition>` — one of the six `severity_ladder` trigger slugs (`slo-burn-window-crosses`, `scope-widens-beyond-cohort`, `safety-classifier-event-confirmed`, `fallback-not-covering`, `external-signal-arrives`, `correlated-runbook-fires`) phrased in workload units.
+- SEV-2 → SEV-1 on `<explicit metric or state transition>` — same vocabulary.
+
+The two lines mirror the `severity_ladder.sev2` and `severity_ladder.sev1` fields in the frontmatter; a reviewer joins them on the slug to catch header-vs-body drift.
+
+**`## user-communication`** — a one-paragraph template with `<placeholder>` slugs (`<route-or-feature-name>`, `<expected-restoration-window>`, `<reduced-capability-description>`), or the literal string `no-user-comms:<reason-slug>` where the reason is one of `internal-signal`, `legal-pr-owned-per-chapter-06`, or `covered-by-related-runbook:<rb-slug>`.
+
+**`## fixture-backfeed`** — 1–3 bullet lines, each of the shape `- <class-slug>: <surface>`, where `<class-slug>` is one of the six chapter 05 §1 vocabulary slugs and `<surface>` is a concrete artifact pointer (dashboard panel URL, eval-set path, chaos-experiment ID, CI check name, runbook diff PR template). `TBD-<slug>` placeholders are not acceptable here — if the surface is not yet decided, pick the most plausible candidate and flag the uncertainty in the cover note's gap list.
+
+A reviewer walking the file top-to-bottom sees the seven `##` headings in the Part 2 table order, every table has the required columns, and the frontmatter's `peer_owner`, `related_runbooks`, `severity_ladder.sev2`, and `severity_ladder.sev1` values join to the `handoff` section's paging rotation, cross-references, and severity-escalation lines respectively. Header-vs-body mismatch is the most common parse failure.
+
 ### Part 3 — Cover note
 
 A one-page cover note (≤ 700 words) that explains:
@@ -139,9 +197,13 @@ A one-page cover note (≤ 700 words) that explains:
 
 ## Acceptance criteria
 
-- Five Markdown runbooks in `runbooks/` named `rb-<slug>.md`, each with parseable YAML header, all seven sections populated, and the environment-specific content described above.
+- Five Markdown runbooks in `runbooks/` named `rb-<slug>.md`, each with parseable YAML header, all seven sections populated using the Part 2 section slugs (`detection-signals`, `confirm-checklist`, `mitigation-menu`, `handoff`, `user-communication`, `fixture-backfeed`) in that order, and the environment-specific content described above.
+- Every runbook substitutes cleanly into the Part 2 reference skeleton — the `##` section headings appear in the fixed order, the three multi-row sections are authored as tables with the required columns, and no section is omitted.
 - Coverage of serving-path, quality-path, and infrastructure-path categories, with at least one runbook per category drawn from the Part 1 category table.
 - Every YAML header populates all ten fields from the §4 contract. `peer_owner` uses one of the ten chapter-reproduced peer-role slugs. `mod_105_class` is one of the ten `mod-105` chapter 01 §2 class slugs or the explicit `n/a` value. `fixture_backfeed` uses only the six class slugs from chapter 05 §1.
+- `severity_ladder.sev2` and `severity_ladder.sev1` each name one of the six trigger slugs (`slo-burn-window-crosses`, `scope-widens-beyond-cohort`, `safety-classifier-event-confirmed`, `fallback-not-covering`, `external-signal-arrives`, `correlated-runbook-fires`) phrased in the workload's units. A free-text "if it gets worse" value is a parse error.
+- The two severity-escalation lines in the `handoff` section repeat the `severity_ladder.sev2` / `severity_ladder.sev1` trigger slugs verbatim — the slug is the join key a reviewer uses to walk from header to body.
+- The `peer_owner` slug in the frontmatter appears either in the `handoff` section's paging rotation or in a compound-owner line in that section; compound owners never land in the header.
 - Every detection signal cites a real metric / query / panel identifier, or an identifier marked `(proposed)` with a matching gap entry in the cover note. Each signal entry includes all four sub-fields (`name`, `shape`, `panel`, `expected_lag`).
 - Every confirm-checklist row has the three sub-fields (`question`, `system`, `answer_space`) and the answer space is restricted to `yes` / `no` / `unknown`.
 - Every mitigation carries all four tags using the controlled vocabulary above: `blast_radius` ∈ {`user`, `dev`, `fleet`}, `reversibility` ∈ {`one-command`, `coordinated-unwind`}, `preconditions`, `time_to_effect`.
