@@ -23,25 +23,40 @@ Work in six parts.
 
 ### Part 1 — Install the controller
 
-Pick Flagger *or* Argo Rollouts and install it following the official docs. Record:
+Pick Flagger *or* Argo Rollouts and install it following the official docs. Commit the install record as `release/install-record.md`. The field slugs are the parse contract so the Part 6 rollout note's `controller` section and the chapter 06 DORA aggregator both read these fields without re-parsing prose:
 
-- The exact version installed.
-- The Helm chart or manifest URLs used.
-- The namespace the controller landed in.
-- The provider / integration enabled (Istio, Linkerd, NGINX, service-mesh of choice).
+| Slug | Content |
+|---|---|
+| `controller` | One of `flagger` / `argo-rollouts`. The two CNCF implementations chapter 01 §1 names. |
+| `controller_version` | The exact release tag installed (e.g., `1.37.0`). `latest` is a parse error — it resolves differently on subsequent installs and silently breaks the record. |
+| `install_method` | One of `helm-chart` / `kubectl-apply-manifest` / `kustomize-overlay` / `gitops-argocd` / `gitops-flux`. Determines what the next upgrade or re-install step looks like; a controller installed via an ad-hoc `kubectl apply` is harder to pin than one tracked under GitOps. |
+| `install_source` | The chart repository URL, the raw-manifest URL, or the Git source. Example shapes: `https://flagger.app` for Flagger's Helm repo per the [Flagger install docs](https://docs.flagger.app/install/flagger-install-on-kubernetes), `https://argoproj.github.io/argo-helm` for Argo Rollouts' Helm repo per the [Argo Rollouts install docs](https://argo-rollouts.readthedocs.io/en/stable/installation/). |
+| `chart_version` | Required when `install_method = helm-chart`. The Helm chart version, which is distinct from the controller image version; both must be recorded. |
+| `namespace` | The namespace the controller landed in. Document deviations from the official default — the Argo Rollouts docs install into `argo-rollouts` by default; Flagger's chart installs into the namespace passed to `helm install` with no hard-coded default. <!-- needs-research: confirm Flagger's documented default namespace in the current chart --> |
+| `provider` | For Flagger, one of the entries in the Flagger provider matrix: `istio`, `linkerd`, `app-mesh`, `kuma`, `nginx`, `contour`, `gloo`, `traefik`, `kubernetes` (the last is Flagger's L4 fall-through, not a mesh — avoid for canary analysis that needs header matching). For Argo Rollouts, the mesh / ingress integration used for traffic splitting: `istio`, `nginx`, `alb`, `smi`, `traefik`, `apisix`, or `plugin` (the Argo Rollouts plugin model for meshes not natively supported). <!-- needs-research: confirm the current Argo Rollouts traffic-router slug set against the official docs --> |
+| `rbac_scope` | One of `namespace-scoped` (the controller's ClusterRole is bound to the release namespace plus the target serving namespaces only) / `cluster-wide-default` (the chart's default install; acceptable for a lab but called out as a deviation in the rollout note's `controller` section). |
+| `dry_run_install_proof` | The command output (or a link to it) proving the controller came up healthy — `kubectl get pods -n <namespace>` showing the controller pod `Running`, plus the controller's version-check command (`kubectl get deploy -n <namespace> -o jsonpath=…` for the image tag). A controller that was installed but whose readiness was not verified is a controller the Part 4 run will blame for a mesh problem. |
 
-If the controller's default install is cluster-wide-RBAC, scope it to the release namespace + the target serving namespaces before any production use.
+A `provider = kubernetes` value combined with a Part 3 canary resource that uses `analysis.match` on headers is a parse error — the L4 fall-through does not do header-based routing. Pick a mesh or an ingress provider that the Flagger docs list as supporting the match type the canary uses.
+
+If the controller's default install is cluster-wide-RBAC, scope it to the release namespace + the target serving namespaces before any production use. The lab is allowed to defer the scoping (and document it under `rbac_scope = cluster-wide-default` in the install record and in the rollout note's `controller` section), but no production promotion lifts from a cluster-wide-RBAC install without the scoping done first.
 
 ### Part 2 — Instrument the sample workload
 
-Confirm the sample workload emits these Prometheus metrics with a `version` label distinguishing stable and canary:
+Confirm the sample workload emits the four signal families from chapter 01 §3 with a `version` label distinguishing stable and canary. Commit the inventory as `release/metrics-inventory.md`. The row slugs are the parse contract — the Part 3 Prometheus queries join to the inventory on the `metric` slug, and a signal that is referenced by a query but missing from the inventory is a parse error:
 
-- `ttft_seconds_bucket{route, version}` (histogram)
-- `request_success_total{route, version}` and `request_total{route, version}` (counters)
-- `cost_per_request_usd{route, version}` (gauge or summary)
-- A placeholder `canary_judge_score{route, version}` emitted as a gauge with synthetic values in `[0, 1]`. A real judge is a stretch goal; the exercise focuses on mechanics.
+| Slug | Content |
+|---|---|
+| `metric` | Exactly one of `ttft_seconds_bucket` / `request_success_total` / `request_total` / `cost_per_request_usd` / `canary_judge_score`. The five Prometheus series names the Part 3 query shapes bind to. |
+| `prom_type` | One of `histogram` / `counter` / `gauge` / `summary`. Must match the client library's exported type. `ttft_seconds_bucket` is a `histogram`'s `_bucket` series specifically (per the [Prometheus histogram documentation](https://prometheus.io/docs/concepts/metric_types/#histogram)) — a `summary` here breaks the `histogram_quantile` call in the Part 3 TTFT query. |
+| `required_labels` | The set of labels every sample carries. All five metrics require `route` and `version` ∈ {`stable`, `canary`}. Additional per-metric labels: `le` for the `ttft_seconds_bucket` histogram buckets, `cost_source` on `cost_per_request_usd` when the fleet has more than one cost attribution path (per chapter 01 §3.3), `judge_id` and `dimension` on `canary_judge_score` when a real judge replaces the placeholder (per chapter 01 §3.2). |
+| `source` | One of `real-online-emission` (the workload's own instrumentation emits the signal from live traffic) / `synthetic-placeholder` (acceptable for `canary_judge_score` only; the exercise explicitly allows this shortcut) / `provider-webhook` (for cost signals derived from provider usage callbacks) / `attributed-cost-pipeline` (for self-hosted GPU-second attribution). Anything emitted as `synthetic-placeholder` is called out under the `open-items` section of the Part 6 rollout note. |
+| `scrape_endpoint` | The `:port/path` the Prometheus scrape target hits (typically `:9090/metrics` or the service's own `/metrics`). The ServiceMonitor or PodMonitor name goes here when `kube-prometheus-stack` is in play. |
+| `exemplar_sample` | One captured sample line from the scrape, verbatim, confirming the shape: for example, `ttft_seconds_bucket{route="chat",version="canary",le="0.5"} 1234`. The exemplar is the fixture the Part 3 queries are developed against; a missing exemplar leaves the query writer guessing which labels the series actually carries. |
 
-If the workload does not emit any of these, add the instrumentation before continuing. Commit the instrumentation to Git.
+Five rows — one per metric slug — are required even when the sample workload reuses a single `/metrics` endpoint for all of them. The Part 6 `analysis-templates` section references the inventory rows by `metric` slug; a template whose query names a `metric` not present in the inventory is a parse error.
+
+If the workload does not emit any of these, add the instrumentation before continuing. Follow the [Prometheus instrumentation guidelines](https://prometheus.io/docs/practices/instrumentation/) for naming (`_seconds` for durations, `_total` for counters, `_bucket` only as the `histogram` suffix). Commit the instrumentation to Git alongside the inventory.
 
 ### Part 3 — Author the canary resource
 
@@ -167,10 +182,10 @@ A short rollout note (≤ 600 words) at `release/runs/<canary>-rollout-note.md`.
 
 ## Requirements
 
-1. **Controller installed and version-recorded.** A one-line `controller: flagger 1.37.0 (helm chart X.Y.Z)` is enough.
-2. **RBAC is scoped, not cluster-wide.** Document deviations.
+1. **Controller installed and version-recorded.** The install record exists at `release/install-record.md` with all nine Part 1 parse-contract fields (`controller`, `controller_version`, `install_method`, `install_source`, `chart_version`, `namespace`, `provider`, `rbac_scope`, `dry_run_install_proof`), each drawn from the controlled vocabulary where one is defined. A `controller_version` value of `latest`, or a `provider = kubernetes` paired with a header-match canary, is a parse error.
+2. **RBAC is scoped, not cluster-wide.** `rbac_scope = namespace-scoped` in the install record; `cluster-wide-default` is accepted as a lab deviation only if the rollout note's `controller` section calls it out.
 3. **Analysis templates are in Git**, not only in the controller's in-memory config.
-4. **The sample workload emits the four Prometheus metrics** with the `version` label.
+4. **The sample workload emits the required Prometheus series** with the `version` label, inventoried at `release/metrics-inventory.md` with one row per slug (`ttft_seconds_bucket`, `request_success_total`, `request_total`, `cost_per_request_usd`, `canary_judge_score` — five rows, covering the four signal families the Part 3 templates consume) and all six Part 2 parse-contract fields populated (`metric`, `prom_type`, `required_labels`, `source`, `scrape_endpoint`, `exemplar_sample`). Every Part 3 template's query references a `metric` that appears in the inventory; a dangling reference is a parse error.
 5. **One green canary run completed** with the weight ramp documented as the nine-column verdict trace (`step`, `weight_percent`, `dwell_start`, `dwell_end`, `ttft_p95_ratio`, `success_rate_pct`, `judge_score_delta`, `cost_ratio`, `outcome`) at `release/runs/<canary>-clean.md`.
 6. **One rollback dry-run completed** with the rollback record authored as the ten-field parse contract from Part 5 at `release/runs/<canary>-rollback.md`. The record names which of the four templates fired and reports a `time_to_rollback_seconds` value.
 7. **The rollout note exists** at `release/runs/<canary>-rollout-note.md` with all seven named sections from the Part 6 parse contract (`controller`, `analysis-templates`, `clean-canary-run`, `rollback-dry-run`, `cohort-verification`, `open-items`, `known-limitations`) and is specific (no "TBD").
@@ -188,7 +203,8 @@ A short rollout note (≤ 600 words) at `release/runs/<canary>-rollout-note.md`.
 
 ## Acceptance criteria
 
-- A controller installed on a non-production cluster with scoped RBAC, version documented.
+- A controller installed on a non-production cluster with scoped RBAC, version documented. The install record exists at `release/install-record.md` with all nine Part 1 parse-contract fields populated from the controlled vocabularies (`controller`, `controller_version`, `install_method`, `install_source`, `chart_version`, `namespace`, `provider`, `rbac_scope`, `dry_run_install_proof`); `controller_version = latest` and a `provider = kubernetes` + header-match canary pairing are both rejected.
+- Metrics inventory exists at `release/metrics-inventory.md` with five rows (`ttft_seconds_bucket`, `request_success_total`, `request_total`, `cost_per_request_usd`, `canary_judge_score`) and all six Part 2 parse-contract fields populated per row (`metric`, `prom_type`, `required_labels`, `source`, `scrape_endpoint`, `exemplar_sample`). Every `metric` slug cited by a Part 3 Prometheus query joins to an inventory row; dangling references are parse errors.
 - Analysis templates committed to Git whose Prometheus queries match the four parse-contract shapes above (label matchers, aggregation, over-window), and whose `thresholdRange` values either match the pre-committed table or document the per-fleet delta in the rollout note.
 - One clean canary run with per-step verdicts, recorded as the nine-column trace (`step`, `weight_percent`, `dwell_start`, `dwell_end`, `ttft_p95_ratio`, `success_rate_pct`, `judge_score_delta`, `cost_ratio`, `outcome`), with `outcome ∈ {pass, fail, hold}` and the final step carrying `hold` at the `maxWeight` ceiling.
 - One rollback dry-run with timings and metric trace, including which of the four templates fired. The record uses the ten-field schema from Part 5 (`canary_version`, `stable_version`, `canary_manifest_sha`, `stable_manifest_sha`, `trigger_template`, `trigger_metric_value`, `trigger_threshold`, `canary_weight_at_rollback_percent`, `time_to_rollback_seconds`, `controller_event_trace`).
