@@ -98,21 +98,43 @@ Bands apply *per SLI* — do not collapse the stack into an aggregate-budget rul
 
 ### Section 5 — Correlated-burn rule
 
-Explicit rule per chapter 05 §4 case 3. Required pieces:
+Explicit rule per chapter 05 §4 case 3. The field slugs below are the parse contract — reproduce them as a block so a reviewer can diff the rule against the chapter's defaults without reading prose:
 
-- **The correlation window** — 2 hours by default; justify a different window if you pick one. The chapter notes some teams prefer 1 hour (tighter) or 4 hours (wider); do not leave the window as an implicit judgment call.
-- **The correlation threshold** — chapter 05 §4 case 3: "two or more SLIs simultaneously under 50% budget remaining *and* time-correlated within the window." State this threshold in your rule; do not substitute your own.
-- **The escalation path** — the IC is paged *before* single-SLO responses are applied (chapter 05 §4 case 3). Name the IC rotation and the paging mechanism; name the eval-peer co-investigation hook for cases where quality is one of the correlated dimensions.
-- **The handoff** — from the single-SLI runbooks (`mod-108` top-twenty set) to the correlated-burn runbook. Name the runbook URL, even if a placeholder.
+| Field | Chapter 05 §4 case 3 default | Notes |
+|---|---|---|
+| `correlation_window_hours` | `2` | 1h (tighter) and 4h (wider) are named chapter variants; name yours and the reason for the choice. 30 minutes misses slow-correlated incidents; 8 hours treats unrelated incidents as correlated — both are out of band. |
+| `correlation_threshold` | `two-or-more-slis-under-50-pct-budget-and-time-correlated-within-window` | Reproduce this threshold verbatim as the slug. Do not substitute your own threshold (e.g., "any two burning" without the 50% gate) — the budget gate is what distinguishes correlated-burn from coincidental noise. |
+| `ic_rotation` | — | Name the IC rotation and the paging mechanism (e.g., `PagerDuty rotation ai-sre-ic`, `Slack #ai-sre-incident`). Must match the IC rotation referenced in `mod-102` exercise-03 Section 2. |
+| `ic_paging_order` | `ic-paged-before-single-slo-response` | The IC is paged *first*; single-SLO responses are gated on IC triage. Any other order is a parse error — flag it. |
+| `eval_peer_coinvestigation_hook` | — | Required when any quality SLI is in the correlated set. Name the eval peer's channel or mark `peer-not-stood-up` and open an exception entry under Section 7. |
+| `handoff_runbook_url` | — | Pointer from the single-SLI runbooks (`mod-108` top-twenty set) to the correlated-burn runbook. Placeholder path acceptable (e.g., `runbooks/correlated-burn-triage.md`); the point is the handoff is never attempted without one. |
+
+An ambiguous correlation window is the most common failure mode here — the chapter 05 §4 case 3 warning. Name a number.
 
 ### Section 6 — Eval-peer coordination rule
 
-The two rules from chapter 05 §5, parameterized for your workload. Reproduce both as named sub-rules so the on-call can scan them:
+The two rules from chapter 05 §5, parameterized for your workload. Reproduce both as named sub-rules with the field schemas filled so the on-call can scan them at 03:00:
 
-1. **Rule 1 — a gate-passing release that burns the production SLO can be rolled back by on-call without re-invoking the gate.** Name the rollback mechanism (point at `mod-112`) and the artifact set the on-call files back to the eval peer (the burning traffic slice, the judge calls on it, the pass-rate differential vs the gate).
-2. **Rule 2 — a gate-failing release cannot ship by spending budget.** Name the exception path in Section 7 as the sole channel for gate-failing-release ships (e.g., security hotfixes).
+#### Rule 1 — `gate-passing-release-can-be-rolled-back-by-on-call`
 
-Name the eval peer's channel (if one exists on your team) or mark the dependency as "to be stood up."
+A gate-passing release that burns the production SLO can be rolled back by on-call without re-invoking the gate. The fields below are the parse contract:
+
+| Field | Content |
+|---|---|
+| `rollback_mechanism` | Pointer at the `mod-112` rollback machinery (e.g., `model-registry-pin-revert`, `prompt-template-version-pin-revert`, `retrieval-index-pin-revert`, `canary-weight-to-zero`). One mechanism per release axis you promote on this surface. |
+| `on_call_authority` | Must be `on-call-rotation` (not `eval-peer`, not `release-manager`). The whole point of Rule 1 is that the rollback does not round-trip the gate. |
+| `artifact_set_filed_back` | The four-item set the on-call hands the eval peer post-rollback: `burning-traffic-slice`, `judge-calls-on-the-slice`, `pass-rate-differential-vs-gate`, `release-identifier`. Each item names a storage location (S3 path, warehouse table, trace-backend saved query); `TBD-<item>` with a follow-up note is acceptable. |
+| `peer_channel` | The eval peer's rotation / channel for receiving the artifact set (e.g., `Slack #ai-eval-engineer`). If no peer exists, set to `peer-not-stood-up` and raise under Section 7. |
+
+#### Rule 2 — `gate-failing-release-cannot-ship-by-spending-budget`
+
+A gate-failing release cannot ship by invoking "we have budget." Budget authorizes risk on changes that have *passed* the gate; it does not override the gate itself (chapter 05 §5 Rule 2).
+
+| Field | Content |
+|---|---|
+| `exception_path_reference` | The *single* channel for gate-failing-release ships is the Section 7 exception process — reference the Section 7 `who_grants` role explicitly. No other channel is permitted. |
+| `permitted_scenarios` | The named scenarios from Section 7 `trigger` that could legitimately invoke this path (chapter 05 §5 names security hotfix as the canonical case). Must be a subset of Section 7's `trigger` list — if a scenario here is not listed in Section 7, that is a parse error. |
+| `ineligible_scenarios` | At minimum: `missed-quarterly-targets`, `product-launch-deadline`, `competitor-release-pressure`. These are *never* valid triggers — list them so the policy forecloses on future handwaves. |
 
 ### Section 7 — Exception process
 
@@ -157,18 +179,47 @@ The three-rule contract (reproduced from [SRE Workbook, Alerting on SLOs](https:
 
 Both the long and short windows must breach the multiplier before the rule fires — the two-window guard from chapter 06 §5 is non-negotiable. Single-window burn-rate alerts are noisy.
 
-For each rule, include:
+The field slugs below are the parse contract — every rule block carries all required fields in this shape (every label is required unless marked optional):
 
-- `alert` — the alert name, kebab-case, SLI-prefixed (e.g., `ChatTTFTCacheMissFastBurn`).
-- `expr` — the PromQL expression with the two-window guard (`and` between the long- and short-window burn-rate checks, following the chapter 06 §5 example shape).
-- The threshold multiplier *computed against the specific SLO target* — a fast-burn threshold of `14.4 × (1 - 0.999) = 0.0144` on a 99.9% SLO becomes `14.4 × (1 - 0.97) = 0.432` on a 97% SLO (chapter 02 §4 and starter guidance below).
-- `labels` drawn from the chapter 06 §5 controlled vocabulary (every label is required unless marked optional):
-  - `severity` — `page` or `ticket`.
-  - `slo` — the SLO slug, matching the Section 1 table.
-  - `surface` — product surface the alert fires against.
-  - `runbook` — URL (placeholder path acceptable; see Requirements below).
-  - `co_owner` — optional; required for quality SLIs (`ai-eval-engineer` channel per chapter 07) and recommended for cost SLIs.
-- `annotations.summary` — one-line description for the on-call.
+| Field | Required? | Content |
+|---|---|---|
+| `alert` | required | The alert name in PascalCase, SLI-prefixed and burn-rate-suffixed (e.g., `ChatTTFTCacheMissFastBurn`). Must match the `slo` label slug up to casing. |
+| `expr` | required | The PromQL expression with the two-window guard (`and` between the long- and short-window burn-rate checks, following the chapter 06 §5 example shape). The threshold multiplier is computed against *this* SLI's target — see below. |
+| `for` | optional | Pending duration before firing. Default `0s` for the two-window pattern (the two-window `and` already filters noise). Set only if your paging platform requires it. |
+| `labels.severity` | required | `page` for fast- and medium-burn; `ticket` for slow-burn. Cost SLIs are `ticket` across all rules per chapter 04. |
+| `labels.slo` | required | The SLO slug, matching the Section 1 `sli` column exactly. |
+| `labels.surface` | required | Product surface the alert fires against (e.g., `chat`, `rag`, `agent`). |
+| `labels.runbook` | required | Runbook URL — placeholder path acceptable (e.g., `runbooks/ttft-cache-miss-burn.md`), the point is the alert is never fired without one. |
+| `labels.co_owner` | conditional | Required for quality SLIs (`ai-eval-engineer` channel per chapter 07). Recommended for cost SLIs (`capacity-planning-owner`). |
+| `annotations.summary` | required | One-line description for the on-call. The alert name is machine-readable; the summary is human-readable at 03:00. |
+
+The threshold multiplier is *computed against the specific SLO target* — a fast-burn threshold of `14.4 × (1 - 0.999) = 0.0144` on a 99.9% SLO becomes `14.4 × (1 - 0.97) = 0.432` on a 97% SLO (chapter 02 §4). Copy-pasting one threshold across the stack is the fastest way to a broken alerting system.
+
+The reference shape (reproduced from chapter 06 §5; replace the SLI-specific terms with your workload's):
+
+```yaml
+- alert: <SLI-PascalCase><BurnRatePascalCase>
+  expr: |
+    (
+      sum(rate(<sli>_bad_total[<long_window>]))
+      / sum(rate(<sli>_valid_total[<long_window>]))
+    ) > (<multiplier> * (1 - <target>))
+    and
+    (
+      sum(rate(<sli>_bad_total[<short_window>]))
+      / sum(rate(<sli>_valid_total[<short_window>]))
+    ) > (<multiplier> * (1 - <target>))
+  labels:
+    severity: page | ticket
+    slo: <slo-slug-from-section-1>
+    surface: <product-surface>
+    runbook: runbooks/<sli>-burn.md
+    co_owner: ai-eval-engineer     # quality SLIs only
+  annotations:
+    summary: "<sli> <burn-rate> — <budget-fraction> of 28d budget in <long_window>"
+```
+
+The two-window `and` is the guard — both operands must evaluate true for the rule to fire. Removing the `and` produces single-window alerts, which chapter 06 §5 and the [SRE Workbook](https://sre.google/workbook/alerting-on-slos/) explicitly warn against.
 
 The YAML does not have to be deployable against your real cluster; it has to be *readable and correct* for the SLI targets you set in exercises 01–04. A reviewer should be able to drop the rule into a Prometheus config and it should parse.
 
@@ -181,13 +232,13 @@ At minimum, produce rules for five SLIs covering at least three dimensions (e.g.
 - **Freeze-targeting map addresses every SLI** in the stack, including cost (`does-not-freeze`). The `change_types_frozen_on_burn` entries draw from the 13-slug controlled vocabulary in Section 2.
 - **Allocation rule names one of the three phase templates** (steady-state / early-stage rollout / reliability pressure) or documents a per-team deviation with reason.
 - **Burn-band table uses the four fixed bands** (`band-1` through `band-4`) with the exact thresholds given. Each row names specific numbers (canary cadence, deploy count, authority) — no handwaves.
-- **Correlated-burn rule names the correlation window, the correlation threshold** (two-or-more SLIs under 50% budget within window), the IC rotation, and the handoff runbook URL.
-- **Eval-peer coordination rule reproduces both numbered sub-rules** with the rollback mechanism named for Rule 1 and the exception-process pointer for Rule 2. If no peer exists, the dependency is flagged.
+- **Correlated-burn rule fills all six parse-contract fields** in Section 5 (`correlation_window_hours`, `correlation_threshold`, `ic_rotation`, `ic_paging_order`, `eval_peer_coinvestigation_hook`, `handoff_runbook_url`). The `ic_rotation` value must match the IC rotation referenced in `mod-102` exercise-03 Section 2.
+- **Eval-peer coordination rule reproduces both numbered sub-rules** using the slug headings (`gate-passing-release-can-be-rolled-back-by-on-call`, `gate-failing-release-cannot-ship-by-spending-budget`). Rule 1 fills all four fields (`rollback_mechanism`, `on_call_authority`, `artifact_set_filed_back`, `peer_channel`). Rule 2 fills all three fields (`exception_path_reference`, `permitted_scenarios`, `ineligible_scenarios`) and the `permitted_scenarios` set is a subset of Section 7 `trigger`. If no peer exists, `peer_channel = peer-not-stood-up` and an exception entry is raised under Section 7.
 - **Exception process names all five elements** (`who_grants`, `duration`, `trigger`, `logged_in`, `reviewed_at`).
 - **Review cadence names attendees from the six-slug controlled vocabulary** in Section 8, including the `business-sponsor-for-surface`.
-- **Alert YAML parses** (even if not deployed). Each rule uses the two-window guard pattern. Thresholds are computed per SLO using the multiplier table from Part B, not copy-pasted.
-- **Every alert has a runbook URL** (can be a placeholder path — e.g., `runbooks/ttft-cache-miss-burn.md` — the point is the alert is never fired without one).
-- **Every alert carries the five-label set** (`severity`, `slo`, `surface`, `runbook`, plus `co_owner` where applicable).
+- **Alert YAML parses** (even if not deployed). Each rule mirrors the reference shape at the end of Part B — the two-window guard pattern is explicit (`and` between the long- and short-window burn-rate checks). Thresholds are computed per SLO using the `14.4` / `6` / `1` multipliers from Part B, not copy-pasted across SLIs.
+- **Every alert carries all required Part B fields** — `alert`, `expr`, `labels.severity`, `labels.slo`, `labels.surface`, `labels.runbook`, `annotations.summary`. `labels.co_owner` is present for all quality SLIs.
+- **The `labels.slo` value on each alert matches the Section 1 `sli` slug exactly** — this is the join key a reviewer uses to walk from alert back to SLO definition. A mismatch is a parse error.
 - **Three-minute decision ladder visible.** A new primary on-call reading the policy for the first time should resolve action for the five-step ladder (SLI → band → correlation? → dimension → permitted actions) within three minutes.
 
 ## Starter guidance
@@ -205,10 +256,11 @@ At minimum, produce rules for five SLIs covering at least three dimensions (e.g.
 - Part A has all eight sections populated, each using the parse-contract column slugs / sub-headings given above.
 - Part B has three alert rules per SLI for at least five SLIs (cost SLIs omit `fast-burn`).
 - Every alert rule has a threshold value computed against its specific SLO (not a generic number) using the `14.4` / `6` / `1` multipliers from Part B.
-- Every alert rule includes the long/short two-window guard pattern.
-- Every alert rule carries the `severity` / `slo` / `surface` / `runbook` labels, plus `co_owner` for quality SLIs.
+- Every alert rule mirrors the reference shape — the two-window `and` guard is syntactically present in the `expr` field.
+- Every alert rule carries the `severity` / `slo` / `surface` / `runbook` / `annotations.summary` fields, plus `co_owner` for quality SLIs. Every `labels.slo` value matches a row in the Section 1 table.
 - A primary on-call can resolve a hypothetical burn (pick any SLI, any band) in three minutes against the policy without asking.
-- Correlated-burn rule names the correlation window, the two-or-more-SLIs-under-50% threshold, and routes to the IC.
+- Correlated-burn rule fills all six parse-contract fields from Section 5, including the `ic_paging_order = ic-paged-before-single-slo-response` value.
+- Eval-peer coordination rule uses the two slug sub-headings (`gate-passing-release-can-be-rolled-back-by-on-call`, `gate-failing-release-cannot-ship-by-spending-budget`) and fills every field in both parse contracts. `permitted_scenarios` under Rule 2 is a subset of Section 7 `trigger`.
 - Cost SLIs appear in the freeze map as explicit `does-not-freeze` entries with the chapter 04 §5 negotiation path named, not omitted.
 - Exception process addresses all five fixed elements (`who_grants`, `duration`, `trigger`, `logged_in`, `reviewed_at`).
 - Review-cadence attendee list includes the `business-sponsor-for-surface` slot, filled.
