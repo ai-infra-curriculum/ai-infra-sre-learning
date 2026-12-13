@@ -15,7 +15,7 @@ Three functions sit next to the AI SRE on the release path. Each owns a distinct
 ### 1.1 `ai-infra-inference-engineer` peer
 
 - **What they own.** The inference engine's runtime behaviour — the KV-cache manager, the batching scheduler, the tensor-parallel group, the streaming event emitter, the engine-side drain primitive, the in-flight request swap, in-place weight update if supported. The engine-side mechanics that the AI SRE's orchestration reads but does not implement.
-- **Naming per `mod-101`.** The peer is `ai-infra-inference-engineer` (level 25 in the engineering ladder). <!-- needs-research: confirm the level number against the current ladder document; the explicit number may differ -->
+- **Naming per `mod-101`.** The peer is `ai-infra-inference-engineer` (level 35 in the engineering ladder; see `mod-101` chapter 02 §"The level-35 peer trio").
 - **Representative tooling.** vLLM, TensorRT-LLM, Text Generation Inference (TGI), NVIDIA Triton, llama.cpp, LMDeploy. Each has its own drain / warm / swap semantics.
 - **Handoff from this module.** The orchestration contract (chapter 04 §5.2) depends on a drain primitive the engine exposes. The release-gate contract (chapter 05) depends on the engine's `X-Model-Version` header being emitted. The capacity planning for green (chapter 04 §3) depends on the engine's weight-load-time telemetry.
 - **Handoff to this module.** The engine does not write the release pipeline; the engine exposes primitives the release pipeline calls.
@@ -23,7 +23,7 @@ Three functions sit next to the AI SRE on the release path. Each owns a distinct
 ### 1.2 `ai-infra-mlops` peer
 
 - **What they own.** The CI/CD pipeline for the service image, model artifact, config, and retrieval index. The Git-to-artifact promotion plumbing, the build cache, the artifact registry, the feature-store ingest pipeline, the model-registry write path. The path that produces the candidate the release-gate contract evaluates.
-- **Naming per `mod-101`.** The peer is `ai-infra-mlops` (level 25). <!-- needs-research: confirm level and exact slug -->
+- **Naming per `mod-101`.** The peer is `ai-infra-mlops` (level 25; see `mod-101` chapter 02).
 - **Representative tooling.** Argo CD, Argo Workflows, Jenkins, GitHub Actions / GitLab CI, Tekton; MLflow, Weights & Biases, Vertex AI pipelines; model-registry (MLflow, SageMaker, Vertex), feature-store (Feast, Tecton), object-store artifact paths.
 - **Handoff from this module.** The release-gate contract (chapter 05) is read by the mlops peer's pipeline; the mlops peer calls into the release-gate service to fetch the verdict and gate promotion.
 - **Handoff to this module.** The audit log of releases (chapter 04 §4.4) is written by the mlops peer's pipeline; the DORA report (chapter 06) reads it.
@@ -31,7 +31,7 @@ Three functions sit next to the AI SRE on the release path. Each owns a distinct
 ### 1.3 `ai-eval-engineer` peer
 
 - **What they own.** The methodology for evaluating model quality — offline eval set authoring, canary eval set curation, judge-pipeline design, benchmark selection, calibration against human labels, the regression-set ledger, the quality threshold-setting discipline. The function that answers "is this candidate good enough to ship?"
-- **Naming per `mod-101`.** The peer is `ai-eval-engineer` (level 30). <!-- needs-research: confirm level and exact slug -->
+- **Naming per `mod-101`.** The peer is `ai-eval-engineer` (level 30, AI Engineering family; see `mod-101` chapter 02).
 - **Representative tooling.** Internal eval harnesses; public frameworks (OpenAI Evals, Inspect, Promptfoo, LangSmith eval, Weights & Biases evaluations); judge-model stacks (LLM-as-judge with calibration against human labellers).
 - **Handoff from this module.** The release-gate contract (chapter 05 §3.1) consumes the eval verdict; the response-diff pipeline (chapter 02 §2.3) depends on the judge that the eval peer owns.
 - **Handoff to this module.** The eval team does not operate the release pipeline; they emit a verdict against a schema and sign off on threshold changes.

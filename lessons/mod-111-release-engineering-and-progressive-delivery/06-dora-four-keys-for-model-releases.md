@@ -15,7 +15,7 @@ The chapter's boundary: this is a measurement chapter, not a methodology chapter
 For reference:
 
 1. **Deployment frequency.** How often the organisation successfully releases to production. DORA buckets: Elite (multiple per day), High (between once per day and once per week), Medium (between once per week and once per month), Low (less than once per month).
-2. **Lead time for changes.** Time from code committed to code successfully running in production. DORA buckets: Elite (< 1 hour), High (1 day to 1 week), Medium (1 week to 1 month), Low (> 1 month). <!-- needs-research: confirm the exact bucket thresholds in the latest DORA State of DevOps report; the thresholds have moved slightly between editions -->
+2. **Lead time for changes.** Time from code committed to code successfully running in production. The DORA report defines Elite / High / Medium / Low performer buckets for this key, with Elite performers measured in under a day, Low performers in multiple months, and High / Medium performers spanning days to weeks and weeks to months respectively; check the current DORA State of DevOps report for the exact edition-specific thresholds, which have shifted slightly between editions.
 3. **Change-failure rate.** Percentage of changes that result in a failure in production (requiring hotfix, rollback, or incident). DORA buckets: Elite (0–15%), High (16–30%), Medium (16–30%), Low (46–60%).
 4. **Mean time to restore (MTTR).** Time from detection of a production failure to service restoration. DORA buckets: Elite (< 1 hour), High (< 1 day), Medium (< 1 week), Low (> 6 months).
 
@@ -205,7 +205,7 @@ The maturity curve is not uniform. A fleet that lands on Elite service-image fre
 The four keys are measured as a by-product of the systems the previous chapters built:
 
 - **Deployment frequency.** Count of cutover events from chapter 04 §4.4 and canary completion events from chapter 01. Both are structured, both land in the audit log; the metric is a SQL / log-query against the log.
-- **Lead time.** Join the first commit on the change's branch with the cutover event timestamp. The Git commit history and the audit log are both required; the `dora` CLI from Google Cloud and the OpenSSF SCALE metrics project implement the join. <!-- needs-research: confirm the current name and status of the Google Cloud 'dora' CLI tool and OpenSSF's four-keys offerings before publication -->
+- **Lead time.** Join the first commit on the change's branch with the cutover event timestamp. The Git commit history and the audit log are both required; open-source reference implementations exist (Google's Four Keys project — now archived — plus a range of actively maintained community and vendor tools) and implement the join.
 - **Change-failure rate.** Count of change-failure-attributed events (from §4) divided by count of releases. The post-mortem system from `mod-108` chapter 03 is the attribution ground truth; the release audit log is the denominator.
 - **MTTR.** Timestamp of rollback trigger minus timestamp of traffic-restored. Both are in the audit log for canary and blue-green; the engine-swap and full-redeploy branches require the `rb-model-rollback` and `rb-full-redeploy` runbook's timestamp capture.
 

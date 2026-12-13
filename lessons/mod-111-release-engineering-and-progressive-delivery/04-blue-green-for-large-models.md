@@ -151,12 +151,11 @@ The drain contract specifies, per fleet, the behaviour of blue after the cutover
 
 The drain is enforced at the inference engine. Engines vary:
 
-- **vLLM.** The `/v1/health` endpoint can be used to signal drain; `--request-cancellation-aware` request handling is a configuration knob. The engine supports cancelling in-flight requests on signal.
-- **TGI / TensorRT-LLM / NVIDIA Triton.** Each has its own drain path; the relevant documentation is at the engine vendor.
+- **vLLM.** Recent releases expose health and liveness endpoints (`/health`, `/live`) plus a configurable shutdown timeout, with endpoint-plugin readiness / drain hooks added in 2026. The engine supports cancelling in-flight requests on signal; consult the vLLM docs for the flag names in the version you deploy.
+- **TGI / TensorRT-LLM / NVIDIA Triton.** Each has its own drain path — typically SIGTERM-driven with a bounded grace period, plus a model-unload API for Triton in EXPLICIT model-control mode. The relevant documentation is at the engine vendor and shifts between releases.
 
 The specifics are the `ai-infra-inference-engineer` peer's domain (chapter 08 §1). This module's contract is: **the inference-engine peer exposes a drain primitive the orchestration contract can invoke**. The AI SRE does not write the engine's drain code; it specifies the behaviour the orchestration depends on.
 
-<!-- needs-research: confirm the exact drain-signal flag / endpoint names for vLLM, TGI, TensorRT-LLM, and Triton in the publication window; specifics rotate across releases -->
 
 ### 5.3 The stuck-stream fallback
 
@@ -195,7 +194,7 @@ Why the header matters:
 
 - **Cost attribution.** The client-side logging infrastructure aggregates per-version cost without server-side joins.
 - **Divergent-behaviour debugging.** A user's complaint about a changed response is debuggable immediately by the version tag.
-- **Regulatory / compliance discipline.** Some jurisdictions require per-response model-identity disclosure (EU AI Act transparency obligations are the driving example — see `mod-110` chapter 03 for the compliance-telemetry contract; the specifics of per-response version disclosure depend on the jurisdiction's current regulations). <!-- needs-research: confirm which jurisdictions and risk-tiers require per-response model-version disclosure under the EU AI Act in its current enforcement timeline -->
+- **Regulatory / compliance discipline.** Transparency regimes such as the EU AI Act (Article 50) impose user-facing disclosure that AI is in use and machine-readable marking of synthetic content; per-response model-*version* disclosure is not itself mandated but is often adopted internally to satisfy audit, incident-forensics, and record-keeping obligations. See `mod-110` chapter 03 for the compliance-telemetry contract and for the current enforcement timeline of the applicable regime.
 
 The header is set by the serving layer, not by the client. The mesh may rewrite it but should not drop it.
 

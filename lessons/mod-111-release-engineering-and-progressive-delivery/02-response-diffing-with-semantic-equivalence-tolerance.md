@@ -79,7 +79,7 @@ The semantic layer is the expensive one, and its methodology is *not* the AI SRE
 
 The AI SRE does *not* author the judge prompt, train the judge model, or set the scoring rubric. The AI SRE **consumes** the judge's score, enforces its runtime characteristics (latency, cost, availability), and feeds the score into the aggregate.
 
-The eval-engineer peer owns the judge (see chapter 08 §3 for the boundary). The relevant external references for judge methodology are the LLM-as-a-judge literature — the Zheng et al. 2023 *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena* paper is the canonical starting point — and the practices around judge calibration in `mod-105` chapter 06. <!-- needs-research: confirm the exact title / venue for Zheng et al. 2023 before publication -->
+The eval-engineer peer owns the judge (see chapter 08 §3 for the boundary). The relevant external references for judge methodology are the LLM-as-a-judge literature — Zheng et al.'s *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena* (NeurIPS 2023 Datasets and Benchmarks Track; arXiv:2306.05685) is the canonical starting point — and the practices around judge calibration in `mod-105` chapter 06.
 
 ### 2.4 Stage 4 — distribution aggregation
 
