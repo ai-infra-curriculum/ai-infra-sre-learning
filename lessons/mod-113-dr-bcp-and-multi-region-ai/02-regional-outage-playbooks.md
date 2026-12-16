@@ -68,7 +68,7 @@ A single external endpoint (a cloud-provider global LB) that routes to regional 
 - **Vendors.** [AWS Global Accelerator with a load balancer](https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups.html), [Azure Front Door](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-overview), [Google Cloud external HTTP(S) load balancer](https://cloud.google.com/load-balancing/docs/https). Third-party CDN / edge platforms (Cloudflare, Fastly, Akamai) offer equivalent routing.
 - **Detection latency.** Backend health-check intervals in the low tens of seconds; failover near-instant from the client's perspective.
 - **Failure semantics.** In-flight requests on the failing backend are either drained (if the LB supports connection draining) or reset. New requests flow to the healthy backend immediately.
-- **Fit for AI serving.** Strong fit when the vendor's global LB supports streaming (HTTP/2 and SSE on AWS Global Accelerator with ALB, Azure Front Door with specific SKUs, Google Cloud HTTP(S) LB). Validate streaming support in the vendor's current documentation before assuming it; AI workloads with long-lived SSE connections hit edge cases classical web workloads do not. <!-- needs-research: verify current SSE / streaming support per vendor global-LB offering against the live documentation when selecting an endpoint substrate -->
+- **Fit for AI serving.** Strong fit when the vendor's global LB supports streaming. Support differs sharply between offerings and shifts over time — for example, [Azure Front Door has not, as of the last published Microsoft answer, supported Server-Sent Events on either the Standard or Premium SKU](https://learn.microsoft.com/en-us/answers/questions/1257674/does-azure-front-door-support-sse-server-sent-eve), while AWS and Google Cloud application-layer load balancers can carry SSE when idle-timeout and buffering settings are tuned. Validate streaming support in the vendor's current documentation before assuming it; AI workloads with long-lived SSE connections hit edge cases classical web workloads do not.
 
 ### 2.4 The choice table
 
@@ -138,7 +138,7 @@ Cold-start cost dominates RTO on large models. The function solves it with warm 
 
 AWS's four strategies (chapter 01 §3.1) place pilot light and warm standby on adjacent rungs. The difference is whether the critical path's services are *running* (warm standby) or only *provisioned, not running* (pilot light). On a classical web service the distinction can be minutes of restart latency and is an economic choice. On an AI serving tier the distinction is often the entire RTO budget:
 
-- A 70B-parameter model loading from a cold start on 8× A100 can take 5–15 minutes of shard-file reads, memory allocation, and warmup — numbers vary by hardware, serving stack, and tensor-parallel configuration and must be measured per fleet. <!-- needs-research: validate the model-load-time range against the function's own fleet measurements; a published benchmark is not a substitute for on-fleet timing -->
+- A large model loading from a cold start on a multi-GPU node can take many minutes of shard-file reads, memory allocation, and warmup. The exact range is a function of model size, hardware, serving stack, and tensor-parallel configuration, and must be measured per fleet; the planning budget is the fleet's own measurement, not a published benchmark.
 - A GPU fleet autoscaler often requires minutes of node provisioning before any pod can be scheduled.
 - A prefix cache (`mod-104` chapter 06) is empty on a cold region; first-request latencies are elevated for the warm-up window.
 
@@ -200,7 +200,7 @@ On `rb-regional-failover`, the function:
 3. If the provider has not shifted, invokes the router's region-level break — either by manual toggle in the router's control plane or by letting the error-rate breaker trip.
 4. Watches `mod-107` chapter 04's provider-status ingestion for the regional recovery signal; closes the breaker on recovery per chapter 02 §4.
 
-The playbook is specific to the provider's primitives. Anthropic, OpenAI, Bedrock, Vertex, and Foundry each publish different region-level controls and recovery semantics; the function reads the vendor's current documentation and records the specifics in the per-service ISCP. <!-- needs-research: on first ISCP authoring, pull each provider's current regional-failover documentation and cite the specific regional endpoints the service depends on -->
+The playbook is specific to the provider's primitives. Each hosted-model provider publishes its own region-level controls and recovery semantics, and they differ materially between vendors; the function reads the contracted vendor's current documentation and records the specific regional endpoints the service depends on in the per-service ISCP.
 
 ## 6. The end-to-end regional-failover sequence
 

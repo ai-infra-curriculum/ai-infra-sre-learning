@@ -119,7 +119,7 @@ The function must document, before the incident, that this is the stamp's chosen
 
 A hosted model-provider's region is down (`mod-107` chapter 03 / chapter 02 §5 of this module). The provider's own cross-regional failover may or may not have shifted; the function's router has a provider-regional preference list. The residency constraint on the list is: the EU stamp's preferred-region list contains only EU provider regions, with cross-region burst only through the §3.2 pre-authorised path.
 
-The function reads the provider's own residency documentation. Anthropic, OpenAI, AWS Bedrock, Azure AI Foundry, and Google Vertex each publish regional endpoints with residency commitments; the function pins only regions whose residency is aligned with the stamp and documents the pinning in the ISCP. <!-- needs-research: on first ISCP authoring, pull each contracted provider's current residency documentation and list the approved regional endpoints per stamp -->
+The function reads the contracted provider's own residency documentation. Hosted-model providers publish regional endpoints with associated residency commitments, and the specifics differ per vendor and change over time; the function pins only regions whose residency is aligned with the stamp, cites the vendor's current documentation, and lists the approved regional endpoints per stamp in the ISCP.
 
 ## 5. The residency field in the DR plan
 
