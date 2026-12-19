@@ -99,6 +99,9 @@ These frameworks shape what gets released and therefore shape the reliability wo
 
 <!-- needs-research: live posting sample across Greenhouse / Lever / Ashby / Workday for the titles "AI SRE", "LLM SRE", "AI Production Engineer", "AI Reliability Engineer", and overloaded variants of "AI Infrastructure Engineer", filtered to postings in the last 90 days. Produce a per-theme empirical frequency table and backfill into chapter 06. -->
 
-<!-- needs-research: a public post-mortem corpus from frontier labs (OpenAI / Anthropic / Google DeepMind / Microsoft AI Engineering / major model-hosting providers) for 2024–2026, classified by failure class per the chapter-05 catalog. Useful as a chapter-06 evidence base and as case-law source material for exercises 01 and 03. -->
+Seed public frontier-lab post-mortems for the chapter-05 failure-class corpus (classification across these and additional provider incidents remains work for the autonomous research loop):
+
+- OpenAI — 2024-12-11 ChatGPT / API / Sora outage (Kubernetes control-plane overload from a newly-deployed telemetry service) — <https://status.openai.com/incidents/ctrsv3lwd797>.
+- Anthropic Engineering — "A postmortem of three recent issues" (2025-09-17): context-window request mis-routing, TPU output-token corruption, and an XLA:TPU approximate-top-k miscompilation — <https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues>.
 
 <!-- needs-research: the reconciliation discrepancy flagged in JOB_REQUIREMENTS.md — the sibling ai-infra-inference-engineer packet lists ai-infra-sre at level 30, while this packet is authored at level 35. Confirm the level placement against live 2026 market signal and update sibling packets accordingly. -->
