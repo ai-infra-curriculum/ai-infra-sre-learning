@@ -36,6 +36,22 @@ A balanced default set:
 
 Alternative sets are acceptable if they still cover the three categories. Justify the choice briefly in the cover note.
 
+#### Selection manifest
+
+Before authoring any runbook file, record the five-runbook choice in a `selection-manifest.md` (or an equivalent location in the learner's environment — a top block in the cover note is acceptable). The manifest is the parse contract that a reviewer joins against the category table above and against the five runbook filenames. The columns are fixed:
+
+| rank | runbook_id | category | rationale |
+|---|---|---|---|
+| 1 | `rb-<slug>` (matches a cell in the category table above) | `serving-path` / `quality-path` / `infrastructure-path` | One-sentence why-this-runbook-matters-for-this-product (not "it's in the default set") |
+
+Rules for the manifest:
+
+- Exactly five rows. Fewer is a coverage failure; more is scope creep for a four-hour exercise.
+- Each `runbook_id` value is drawn from the category table in this Part 1; no free-text runbook names.
+- The `category` set across the five rows contains at least three distinct values drawn from `{serving-path, quality-path, infrastructure-path}` — bijection with the category requirement.
+- The `rationale` is specific to the product named in the cover note (e.g., "our RAG chat surface shares a prompt-cache tier across every tenant, so a cache-hit cliff is a fleet-wide TTFT event, not a single-route one"). Generic rationales (e.g., "important runbook") are a parse error.
+- The `runbook_id` values in the manifest match the filenames in `runbooks/` exactly — the slug is the join key the reviewer uses to walk from manifest → file → frontmatter `runbook_id` field.
+
 ### Part 2 — Author the runbooks
 
 Each runbook is a Markdown file in a directory named `runbooks/` (or an equivalent location in the learner's environment). Each file begins with the YAML header from chapter 01 §4 (reproduced below as the parse contract) and includes all seven sections from chapter 01 §1, each introduced by a kebab-case `##` heading so a reviewer can walk the parse contract top-to-bottom. The section ordering and slugs are fixed:
@@ -169,13 +185,22 @@ A reviewer walking the file top-to-bottom sees the seven `##` headings in the Pa
 
 ### Part 3 — Cover note
 
-A one-page cover note (≤ 700 words) that explains:
+A one-page cover note (≤ 700 words) with the five sections below. The slugs are `##` or `###` headings (the cover note is short enough that either level reads fine) so a reviewer can walk the five parse-contract blocks top-to-bottom in the fixed order:
 
-- Which product / fleet the runbooks are authored for (real or illustrative).
-- Which observability stack the signal names reference.
-- Why the chosen five cover the three categories adequately.
-- Which gaps remain — runbooks you would write next, and signals you would need to add to the observability stack before those runbooks could be executed.
-- How the runbooks compose with the service's existing on-call runbook library (if any) and how you would introduce them without displacing existing documentation.
+| # | Section slug | Required content |
+|---|---|---|
+| 1 | `product-and-fleet` | The product or fleet the runbooks are authored for (real or illustrative — name the product, the traffic shape, the model mix, and the surfaces that carry SLOs). If illustrative, pick the RAG-chat default from Prerequisites and commit to it — "a generic AI service" is not specific enough to ground a signal name. |
+| 2 | `observability-stack` | The observability stack the signal names reference — the metrics backend (Prometheus / DataDog / Honeycomb / New Relic / Grafana Cloud), the trace backend, the LLM-trace surface (if any), the dashboard product. Name each product by its stack role; listing all products with no roles is not the parse contract. |
+| 3 | `category-coverage-rationale` | Why the five chosen runbooks cover the three categories adequately for this product. Reference the `selection-manifest` rows by `runbook_id`, and name the specific failure modes this manifest *does not* cover that the learner judged acceptable for a first-pass library. |
+| 4 | `gap-list` | A bullet list of gaps. Each bullet carries three sub-fields: `(proposed) signal name` — the metric or query identifier that is `(proposed)` in a runbook's detection-signals table; `where-it-lands` — the observability-stack surface named in §2 where the signal would live (e.g., "a new Prometheus recording rule on the serving gateway", "a Honeycomb derived column on the inference span"); `which-runbook-it-unblocks` — the `runbook_id` whose detection-signals row references the `(proposed)` marker. Also name the runbook(s) the learner would write next (from the Part 1 category table, outside the chosen five) and the signal(s) those runbooks would need before they can be executed. |
+| 5 | `library-integration-plan` | How these five runbooks compose with the service's existing on-call runbook library (if any — if not, say so), and how the learner would introduce them without displacing existing documentation (name the directory structure, the alert→runbook link convention, the review-cadence integration from chapter 01 §5, and who owns the cross-review before the library goes live). |
+
+Rules for the cover note:
+
+- All five sections appear in the fixed order. A missing section is a parse error, not an omission.
+- Every `(proposed)` detection-signal marker that appears in any of the five runbook files has a matching bullet in the `gap-list` section — the `(proposed)` string is the join key between the runbook's detection-signals table and the cover note.
+- The `selection-manifest` rows (Part 1) and the `category-coverage-rationale` section (§3 above) agree on the five `runbook_id` values. Mismatch is a parse error.
+- The ≤ 700-word budget is a hard cap; parse contracts above the fold, discursive prose below.
 
 ## Requirements
 
@@ -209,7 +234,10 @@ A one-page cover note (≤ 700 words) that explains:
 - Every mitigation carries all four tags using the controlled vocabulary above: `blast_radius` ∈ {`user`, `dev`, `fleet`}, `reversibility` ∈ {`one-command`, `coordinated-unwind`}, `preconditions`, `time_to_effect`.
 - Mitigation entries are ranked lowest-blast-radius-first. Roll-back appears as the first entry only when a correlated recent deploy is named in the preconditions.
 - Every runbook includes the handoff payload block with all eight keys from the §1.5 contract and names the severity-escalation metric / state transition explicitly.
-- Cover note that names the environment, the observability stack, the gaps, and the introduction plan.
+- Selection manifest (Part 1) is present with exactly five rows across the four parse-contract columns (`rank`, `runbook_id`, `category`, `rationale`). Every `runbook_id` matches a cell in the Part 1 category table; the `category` set across the five rows contains at least three distinct values; every `rationale` is specific to the product named in the cover note's `product-and-fleet` section.
+- Cover note walks the five fixed sections in order (`product-and-fleet`, `observability-stack`, `category-coverage-rationale`, `gap-list`, `library-integration-plan`), each introduced by its `##` or `###` slug heading. A missing section is a parse error.
+- Every `(proposed)` detection-signal marker in the five runbooks has a matching bullet in the cover note's `gap-list` section with all three sub-fields (`(proposed) signal name`, `where-it-lands`, `which-runbook-it-unblocks`) populated.
+- The `runbook_id` set in the Part 1 selection manifest, the runbook filenames in `runbooks/`, and the `runbook_id` field in each frontmatter YAML are a three-way bijection — any mismatch is a parse error.
 - No "TBD" or placeholder content in any of the five runbooks.
 - Runbook IDs are stable, kebab-case, and prefixed `rb-`.
 
