@@ -152,7 +152,15 @@ An exception that cannot be named as a scenario before it is invoked is a policy
 
 ### Section 8 — Review cadence
 
-Monthly SLO review, quarterly allocation refresh, annual policy audit (chapter 06 §6). Name attendees from the controlled vocabulary in chapter 06 §6 (one role per attendee slot — rotate-named humans do not belong in the policy):
+Three cadences — `monthly-slo-review` and `quarterly-allocation-refresh` are fixed by chapter 06 §6 (the latter is item 7 of the standing agenda, held at the first monthly review of each quarter); `annual-policy-audit` is fixed by chapter 05 §9. Reproduce all three as a parse-contract table so a reviewer can diff attendance and scope against the chapter defaults without reading prose:
+
+| Cadence | Frequency | Scope | `required_attendees` | `required_inputs` | `required_outputs` |
+|---|---|---|---|---|---|
+| `monthly-slo-review` | Every month | Chapter 06 §6 standing agenda — SLI health snapshot, burn-event review, exception log, target-adjustment proposals, new / retired SLIs, policy adjustments | `primary-on-call-for-surface`, `secondary-on-call-for-surface`, `sre-lead`, `business-sponsor-for-surface`; add `eval-peer` when any quality SLI is on the agenda; add `capacity-planning-owner` when any cost or latency SLI is on the agenda | SLI health snapshot from Grafana; burn-event list from Alertmanager; exception log from Section 7 | Minutes in the chapter 06 §6 shape — attendees, target changes with justification, SLIs added / retired, exception resolutions, action items with owners and dates |
+| `quarterly-allocation-refresh` | First `monthly-slo-review` of each quarter | Section 3 allocation revisit — move between `steady-state`, `early-stage-rollout`, `reliability-pressure` templates, or defend a per-team deviation | Monthly attendee list; `business-sponsor-for-surface` sign-off is required for any split change | Prior-quarter budget-burn actuals per SLI; next-quarter roadmap from the sponsor | Section 3 allocation table updated in the policy document, with the chosen phase template named and the sign-off recorded |
+| `annual-policy-audit` | Once per year | Full policy walk-through — freeze-targeting map, correlation window, exception patterns, cadence attendance, controlled-vocabulary drift (new change types to add to Section 2, retired roles to drop from Section 8) | Monthly attendee list plus any role that chaired an exception during the year | Twelve months of minutes; Section 7 exception ledger; incident post-mortems referencing budget | Revised policy with sections changed, deprecated clauses flagged, and the next-year audit date set |
+
+Attendee slots are drawn from the controlled vocabulary in chapter 06 §6 (one role per attendee slot — rotate-named humans do not belong in the policy):
 
 ```
 - primary-on-call-for-surface
@@ -163,7 +171,7 @@ Monthly SLO review, quarterly allocation refresh, annual policy audit (chapter 0
 - capacity-planning-owner              (required when cost or latency SLIs are on the agenda)
 ```
 
-The `business-sponsor-for-surface` attendance is load-bearing per chapter 06 §6 — without the sponsor, the review drifts into an internal SRE conversation and the SLOs decouple from the business contract. State the sponsor explicitly.
+The `business-sponsor-for-surface` attendance is load-bearing per chapter 06 §6 — without the sponsor, the review drifts into an internal SRE conversation and the SLOs decouple from the business contract. State the sponsor explicitly in the `required_attendees` column for every cadence.
 
 ## Part B — the burn-rate alert configuration
 
@@ -195,7 +203,28 @@ The field slugs below are the parse contract — every rule block carries all re
 
 The threshold multiplier is *computed against the specific SLO target* — a fast-burn threshold of `14.4 × (1 - 0.999) = 0.0144` on a 99.9% SLO becomes `14.4 × (1 - 0.97) = 0.432` on a 97% SLO (chapter 02 §4). Copy-pasting one threshold across the stack is the fastest way to a broken alerting system.
 
-The reference shape (reproduced from chapter 06 §5; replace the SLI-specific terms with your workload's):
+### Threshold-computation worksheet
+
+Before writing the YAML, fill this table for every SLI in Part A Section 1. The arithmetic is the audit trail: a reviewer walking Section 1 → the worksheet → the YAML can confirm that no threshold was transplanted from a different SLI. One row per SLI; the column slugs are the parse contract:
+
+| `sli` (matches Section 1) | `target` | `fast_burn_threshold = 14.4 × (1 − target)` | `medium_burn_threshold = 6 × (1 − target)` | `slow_burn_threshold = 1 × (1 − target)` |
+|---|---|---|---|---|
+| *illustrative — 99.9% availability SLO* | `0.999` | `0.0144` | `0.006` | `0.001` |
+| *illustrative — 97% quality SLO* | `0.97` | `0.432` | `0.18` | `0.03` |
+| *…one row per SLI in your stack…* | | | | |
+
+Rules for the worksheet:
+
+- One row per SLI listed in Section 1. The row set must be a bijection with Section 1 — if the row count differs, that is a parse error (either a Section 1 SLI is un-alerted, or an alert exists for an SLI that is not in the SLO surface).
+- The `sli` column value matches the Section 1 `sli` slug exactly and also matches the `labels.slo` value on the corresponding YAML rule set — this is the three-way join key (Section 1 ↔ worksheet ↔ `labels.slo`).
+- Cost SLIs leave `fast_burn_threshold` as `—` per chapter 04 (no fast-burn rule is authored), and keep the `medium_burn_threshold` and `slow_burn_threshold` columns populated. Both cost rules carry `labels.severity: ticket`.
+- The rendered numbers are the right-hand-side of the `>` in each `expr` long- and short-window check — paste them into the YAML, do not re-derive them inline.
+
+The two illustrative rows above show the math *shape*; replace with your workload's targets from exercises 01–04. If any target in Section 1 is not expressible as a single decimal (e.g., a p-level SLI where the target is "p95 ≤ 1000 ms"), the worksheet row for that SLI uses the ratio-based proxy from chapter 02 §4 (`SLI value = good_events / valid_events`) — the `target` column holds the ratio, not the latency bound. Mark the proxy transformation in the row so a reviewer can trace it back to Section 1.
+
+### Reference YAML shape
+
+Reproduced from chapter 06 §5; replace the SLI-specific terms with your workload's:
 
 ```yaml
 - alert: <SLI-PascalCase><BurnRatePascalCase>
@@ -235,8 +264,9 @@ At minimum, produce rules for five SLIs covering at least three dimensions (e.g.
 - **Correlated-burn rule fills all six parse-contract fields** in Section 5 (`correlation_window_hours`, `correlation_threshold`, `ic_rotation`, `ic_paging_order`, `eval_peer_coinvestigation_hook`, `handoff_runbook_url`). The `ic_rotation` value must match the IC rotation referenced in `mod-102` exercise-03 Section 2.
 - **Eval-peer coordination rule reproduces both numbered sub-rules** using the slug headings (`gate-passing-release-can-be-rolled-back-by-on-call`, `gate-failing-release-cannot-ship-by-spending-budget`). Rule 1 fills all four fields (`rollback_mechanism`, `on_call_authority`, `artifact_set_filed_back`, `peer_channel`). Rule 2 fills all three fields (`exception_path_reference`, `permitted_scenarios`, `ineligible_scenarios`) and the `permitted_scenarios` set is a subset of Section 7 `trigger`. If no peer exists, `peer_channel = peer-not-stood-up` and an exception entry is raised under Section 7.
 - **Exception process names all five elements** (`who_grants`, `duration`, `trigger`, `logged_in`, `reviewed_at`).
-- **Review cadence names attendees from the six-slug controlled vocabulary** in Section 8, including the `business-sponsor-for-surface`.
-- **Alert YAML parses** (even if not deployed). Each rule mirrors the reference shape at the end of Part B — the two-window guard pattern is explicit (`and` between the long- and short-window burn-rate checks). Thresholds are computed per SLO using the `14.4` / `6` / `1` multipliers from Part B, not copy-pasted across SLIs.
+- **Review cadence table fills all three cadences** (`monthly-slo-review`, `quarterly-allocation-refresh`, `annual-policy-audit`) across the five parse-contract columns (`scope`, `required_attendees`, `required_inputs`, `required_outputs`, plus frequency). Attendees are drawn from the six-slug controlled vocabulary in Section 8, including the `business-sponsor-for-surface`.
+- **Threshold-computation worksheet is filled for every Section 1 SLI** before any YAML is written. One worksheet row per Section 1 SLI (bijection); each row carries the arithmetic (`14.4 × (1 − target)`, `6 × (1 − target)`, `1 × (1 − target)`) and the rendered threshold. Cost SLIs leave `fast_burn_threshold` as `—`.
+- **Alert YAML parses** (even if not deployed). Each rule mirrors the reference shape at the end of Part B — the two-window guard pattern is explicit (`and` between the long- and short-window burn-rate checks). Thresholds are *pasted from the worksheet row for that SLI*, not re-derived inline.
 - **Every alert carries all required Part B fields** — `alert`, `expr`, `labels.severity`, `labels.slo`, `labels.surface`, `labels.runbook`, `annotations.summary`. `labels.co_owner` is present for all quality SLIs.
 - **The `labels.slo` value on each alert matches the Section 1 `sli` slug exactly** — this is the join key a reviewer uses to walk from alert back to SLO definition. A mismatch is a parse error.
 - **Three-minute decision ladder visible.** A new primary on-call reading the policy for the first time should resolve action for the five-step ladder (SLI → band → correlation? → dimension → permitted actions) within three minutes.
@@ -255,15 +285,16 @@ At minimum, produce rules for five SLIs covering at least three dimensions (e.g.
 - Markdown file is self-contained and ≤ 2500 words.
 - Part A has all eight sections populated, each using the parse-contract column slugs / sub-headings given above.
 - Part B has three alert rules per SLI for at least five SLIs (cost SLIs omit `fast-burn`).
-- Every alert rule has a threshold value computed against its specific SLO (not a generic number) using the `14.4` / `6` / `1` multipliers from Part B.
+- Threshold-computation worksheet precedes the YAML in Part B, with one row per Section 1 SLI, arithmetic shown, and rendered thresholds.
+- Every alert rule has a threshold value computed against its specific SLO (not a generic number) using the `14.4` / `6` / `1` multipliers from Part B. Each `expr` threshold matches the worksheet row for that SLI and multiplier exactly.
 - Every alert rule mirrors the reference shape — the two-window `and` guard is syntactically present in the `expr` field.
-- Every alert rule carries the `severity` / `slo` / `surface` / `runbook` / `annotations.summary` fields, plus `co_owner` for quality SLIs. Every `labels.slo` value matches a row in the Section 1 table.
+- Every alert rule carries the `severity` / `slo` / `surface` / `runbook` / `annotations.summary` fields, plus `co_owner` for quality SLIs. Every `labels.slo` value matches a row in the Section 1 table and a row in the worksheet (the three-way join key).
 - A primary on-call can resolve a hypothetical burn (pick any SLI, any band) in three minutes against the policy without asking.
 - Correlated-burn rule fills all six parse-contract fields from Section 5, including the `ic_paging_order = ic-paged-before-single-slo-response` value.
 - Eval-peer coordination rule uses the two slug sub-headings (`gate-passing-release-can-be-rolled-back-by-on-call`, `gate-failing-release-cannot-ship-by-spending-budget`) and fills every field in both parse contracts. `permitted_scenarios` under Rule 2 is a subset of Section 7 `trigger`.
 - Cost SLIs appear in the freeze map as explicit `does-not-freeze` entries with the chapter 04 §5 negotiation path named, not omitted.
 - Exception process addresses all five fixed elements (`who_grants`, `duration`, `trigger`, `logged_in`, `reviewed_at`).
-- Review-cadence attendee list includes the `business-sponsor-for-surface` slot, filled.
+- Review-cadence table has all three cadence rows (`monthly-slo-review` / `quarterly-allocation-refresh` / `annual-policy-audit`) populated across the parse-contract columns. The `business-sponsor-for-surface` slot is present in every cadence's `required_attendees` cell.
 
 ## Stretch goals
 
