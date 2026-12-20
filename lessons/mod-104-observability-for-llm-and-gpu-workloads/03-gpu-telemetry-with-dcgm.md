@@ -33,7 +33,7 @@ Diagnostically: *low* utilization on a scheduled GPU with pending work in the qu
 - `DCGM_FI_DEV_ECC_SBE_VOL_TOTAL` — single-bit ECC errors, volatile counter. Non-zero single-bit errors are a *leading* indicator of an HBM failure; they get corrected transparently by ECC but accumulate toward a replacement decision.
 - `DCGM_FI_DEV_ECC_DBE_VOL_TOTAL` — double-bit ECC errors, volatile counter. A non-zero value here is a *failure* — DBE events are uncorrectable and have corrupted a memory read. Any DBE is a page-the-oncall event; the GPU is likely coming out of the pool regardless.
 
-<!-- needs-research: cross-check the exact DCGM field names against the installed dcgm-exporter version — NVIDIA has renamed and reorganized fields across DCGM 2.x to 3.x; verify against the current docs before shipping alert rules. -->
+> Field names and units have shifted across DCGM releases — NVIDIA's reference lists canonical names alongside legacy aliases (e.g. `DCGM_FI_DEV_GPU_TEMP` → `DCGM_FI_DEV_GPU_TEMP_CELSIUS`, `DCGM_FI_DEV_POWER_USAGE` → `DCGM_FI_DEV_BOARD_POWER_WATTS`, `DCGM_FI_DEV_GPU_UTIL` → `DCGM_FI_DEV_GPU_UTIL_RATIO`). Cross-check against the [DCGM Exporter Metrics reference](https://docs.nvidia.com/datacenter/dcgm/latest/reference/dcgm-exporter-metrics.html) for your installed version before shipping alert rules.
 
 ### Interconnect — "is the data getting to and between GPUs?"
 

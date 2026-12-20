@@ -71,7 +71,7 @@ Each of the three has a clear design center and a clear usage profile. Read the 
 - **When it earns its keep.** Teams whose application is already built on LangChain / LangGraph, where the native-integration depth pays off. Also useful for teams that want a fully managed SaaS and are comfortable with the licensing.
 - **Trade-off to be aware of.** No open-source core; vendor-lock is real. Data residency and self-host become a procurement discussion rather than a Dockerfile.
 
-<!-- needs-research: feature parity across the three platforms changes often; verify current capabilities (particularly around judge-model orchestration, cost tracking, and OTel compatibility) directly from each vendor's documentation at adoption time. -->
+> Feature parity shifts often — verify current capabilities (particularly judge-model orchestration, cost tracking, and OTel compatibility) directly from each vendor's documentation at adoption time.
 
 ### Honourable mentions
 

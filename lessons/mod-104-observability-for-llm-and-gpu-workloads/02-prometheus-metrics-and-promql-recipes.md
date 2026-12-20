@@ -74,7 +74,7 @@ These are emitted by the engine and consumed by you. Expect names like (vLLM-ali
 - `vllm:request_preemptions_total` — preemption counter
 - `vllm:spec_decode_*` — speculative-decode metrics, if enabled
 
-<!-- needs-research: cross-check the exact current metric names and label sets emitted by vLLM / SGLang / TRT-LLM against the specific versions your fleet runs, since the engine surfaces evolve between releases. -->
+> Metric names evolve between engine releases — e.g. vLLM's v1 metrics redesign renamed `vllm:gpu_cache_usage_perc` to `vllm:kv_cache_usage_perc` ([vLLM metrics](https://docs.vllm.ai/en/latest/design/metrics/)). Cross-check names and label sets against the specific engine version your fleet runs.
 
 For the SRE, two details matter beyond the names:
 

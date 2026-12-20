@@ -79,12 +79,11 @@ Three open-source or open-core tools dominate drift-detection in production ML. 
 
 ### WhyLabs ([docs.whylabs.ai](https://docs.whylabs.ai/), [whylogs](https://github.com/whylabs/whylogs))
 
-- **Shape.** `whylogs` is an open-source profiling library; WhyLabs AI Observatory is the commercial monitoring platform the profiles feed into. (The commercial platform was, per vendor announcements, discontinued as a standalone offering in 2025; verify the current status before adopting.)
+- **Shape.** `whylogs` is an open-source profiling library; WhyLabs AI Observatory was the commercial monitoring platform the profiles feed into. (WhyLabs, Inc. [announced](https://whylabs.ai/) it is discontinuing operations following an acqui-hire by Apple dated January 2025; the platform code and the `whylogs` / `langkit` libraries remain open-source.)
 - **Design center.** Statistical *profiling* — summarizing a dataset into a compact profile (sketches, histograms) that is cheap to ship and cheap to compare over time. Strong on batch and streaming both.
 - **When it fits.** Teams that need profiling as a *library* embedded in pipelines (so profiles are an artifact in your data pipeline), with monitoring potentially elsewhere. The library stands on its own regardless of platform state.
 - **Operator posture for the SRE.** The library is Apache 2.0. The platform-side story is uncertain as of writing; use the library and route the profiles to your own Prometheus / Grafana stack or to a different monitoring platform.
 
-<!-- needs-research: WhyLabs' commercial platform status and roadmap has shifted recently (announcements of discontinuation in 2025 have circulated); verify the current state of the commercial product before committing to it as the monitoring backend. -->
 
 ### Other tools worth knowing
 
