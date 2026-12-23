@@ -34,7 +34,7 @@ The Generative AI Profile's risk categories include, among others:
 - **Environmental impacts**.
 - **CBRN information or capabilities** — chemical, biological, radiological, nuclear uplift risks.
 
-<!-- needs-research: confirm the exact current list of NIST AI 600-1 risk categories and their canonical titles against the published Profile document; the list above is the shape reported in the published version but minor rewording across errata should be verified before citation in a regulated environment. -->
+The twelve categories above are the full set named in NIST AI 600-1 as published 2024-07-26; see the Profile PDF at <https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf> for exact canonical wording and the per-category action tables.
 
 The Profile pairs each risk category with suggested actions under **Govern / Map / Measure / Manage**. For the AI SRE operating the measurement and management side, the relevant takeaway is: *your incident classes should be mappable to Profile risk categories*, because that is the vocabulary a U.S. federal risk review will use.
 
@@ -91,7 +91,7 @@ The CSET AI Harm Taxonomy classifies harms along axes: who is harmed, what kind 
 | 2.7 Agent cascade | "Autonomous system failure," "Runaway cost" | Newer category; fewer historical entries, growing |
 | 2.9 Provider-degraded | "Provider dependency failure" | Few directly-named cases but adjacent cases exist |
 
-<!-- needs-research: confirm CSET AI Harm Taxonomy axis names and the AIID case taxonomy's current labels — the AIID has revised its taxonomy structure and the CSET framework has had multiple versions; exact axis names for the mapping above should be checked against the current taxonomy page before use in a regulated report. -->
+The "CSET-axis hint" column paraphrases harm themes rather than citing CSETv1 field names directly; the AIID assigns incidents against a richer schema (entity, harm type, differential-treatment basis, sector of deployment, autonomy level) documented at <https://incidentdatabase.ai/taxonomies/csetv1/>, which should be consulted before formal citation.
 
 ### 2.3 Operational hygiene around AIID
 
@@ -143,12 +143,12 @@ The MIT Domain Taxonomy's seven domains (with subdomain examples) include:
 - **Discrimination and toxicity** (hate speech, unfair discrimination, misrepresentation).
 - **Privacy and security** (exposing private information, security vulnerabilities).
 - **Misinformation** (false or misleading information, pollution of the information ecosystem).
-- **Malicious use and malicious actors** (fraud and scams, cyberoffense, disinformation campaigns).
+- **Malicious actors and misuse** (disinformation and influence at scale, fraud and targeted manipulation, cyberattacks and weapons).
 - **Human-computer interaction** (over-reliance on AI, loss of human agency).
 - **Socioeconomic and environmental** (systemic bias, labour displacement, environmental impact).
 - **AI system safety, failures, and limitations** (lack of capability, robustness failures, unsafe behaviour, loss of control).
 
-<!-- needs-research: confirm MIT AI Risk Repository domain and subdomain names against the current version of the Repository — the taxonomy has been updated across releases and the domain titles above should be verified before citation in external communication. -->
+Domain names above are those used in the Repository's Domain Taxonomy (see <https://airisk.mit.edu/>); the live version currently expands these seven domains into 24 subdomains and is periodically revised, so cross-check subdomain labels against the Repository before external citation.
 
 For the chapter 01 classes, the dominant MIT Domain is **AI system safety, failures, and limitations** for the drift / cliff / cascade / provider failures (2.1, 2.5, 2.6, 2.7, 2.8, 2.9), and **Discrimination and toxicity** / **Misinformation** / **Human-computer interaction** for the content-shaped failures (2.2, 2.3, 2.4).
 
@@ -175,9 +175,7 @@ Pulling the four sources together, the operational composite is:
 | 2.9 Provider-degraded mode | Value chain and component integration | Provider dependency failure | Robustness; Accountability | AI system safety / failures |
 | 2.10 Policy / safety regression | Composite | Composite | Composite | Composite |
 
-This is the table you paste into your retrospective template, with the specific classes for the incident filled in.
-
-<!-- needs-research: before shipping this table into a compliance-grade retrospective template, confirm each NIST GenAI-Profile category name and each MIT Domain name against the current versions of the respective publications. These frameworks have had revisions and errata since initial publication; the mapping *shape* is stable but the exact labels should be verified. -->
+This is the table you paste into your retrospective template, with the specific classes for the incident filled in. The NIST and MIT labels in the table are the canonical names as published in NIST AI 600-1 (<https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf>) and the MIT AI Risk Repository Domain Taxonomy (<https://airisk.mit.edu/>) respectively; re-verify against the current editions of both when assembling a compliance-grade retrospective, since both are periodically revised.
 
 ## 6. The boundary — what external taxonomies do and do not give you
 
