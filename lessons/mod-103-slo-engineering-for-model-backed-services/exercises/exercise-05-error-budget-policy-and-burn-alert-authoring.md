@@ -133,20 +133,51 @@ A gate-failing release cannot ship by invoking "we have budget." Budget authoriz
 | Field | Content |
 |---|---|
 | `exception_path_reference` | The *single* channel for gate-failing-release ships is the Section 7 exception process — reference the Section 7 `who_grants` role explicitly. No other channel is permitted. |
-| `permitted_scenarios` | The named scenarios from Section 7 `trigger` that could legitimately invoke this path (chapter 05 §5 names security hotfix as the canonical case). Must be a subset of Section 7's `trigger` list — if a scenario here is not listed in Section 7, that is a parse error. |
+| `permitted_scenarios` | The named scenarios from the Section 7 `trigger` controlled vocabulary that could legitimately invoke this path (chapter 05 §5 names `security-hotfix-overrides-release-gate` as the canonical case). Must be a subset of the three-slug Section 7 `trigger` vocabulary — any value not drawn from that vocabulary is a parse error. |
 | `ineligible_scenarios` | At minimum: `missed-quarterly-targets`, `product-launch-deadline`, `competitor-release-pressure`. These are *never* valid triggers — list them so the policy forecloses on future handwaves. |
 
 ### Section 7 — Exception process
 
-The five-element exception process from chapter 05 §7. The five elements are fixed by the chapter; reproduce them as named sub-headings with your team's values filled in:
+The five-element exception process from chapter 05 §7. The five elements are fixed by the chapter; reproduce them as named sub-headings with your team's values filled in. Four of the five columns draw from controlled vocabularies (reproduced verbatim from chapter 05 §7) so the Section 6 Rule 2 subset-check is diffable without reading prose:
 
 | Element | Chapter 05 §7 default | Fill in |
 |---|---|---|
-| `who_grants` | IC for in-incident; SRE lead for planned | your rotation / role |
-| `duration` | Time-boxed, 24–48 hours typical, auto-expires | your value |
-| `trigger` | Named scenario (provider outage, security hotfix, cost burn requiring capacity add) | your scenarios |
-| `logged_in` | Incident channel or SLO review log | your channel / log |
-| `reviewed_at` | Next SLO review; absorb or mark one-off | your cadence |
+| `who_grants` | `incident-commander-in-incident` (for in-incident exceptions) or `sre-lead-planned` (for planned exceptions). Must be drawn from the `who_grants` vocabulary below — not a named human. | your rotation / role |
+| `duration` | `24-hour-time-box` or `48-hour-time-box`, auto-expires. Longer values require an entry under the `annual-policy-audit` cadence (Section 8) — the exception process is a short-TTL escape valve, not a permanent carve-out. | your value |
+| `trigger` | Subset of the `trigger` vocabulary below. Each listed scenario is a named branch in the policy; an exception that cannot be named as a scenario *before* it is invoked is a policy gap, not an exception. | your scenarios |
+| `logged_in` | `incident-channel` (for in-incident exceptions) or `slo-review-log` (for planned exceptions). The exception's logged existence is the artifact — silent exceptions are the chapter 05 §7 anti-pattern. | your channel / log |
+| `reviewed_at` | At the next `monthly-slo-review` (Section 8); outcome is drawn from the `review_outcome` vocabulary below. A recurring exception is absorbed into the policy; a one-off is marked and closed. | your cadence / outcome |
+
+The three named triggers are fixed by chapter 05 §7 — reproduce them as a block so the Section 6 Rule 2 `permitted_scenarios` subset-check is a byte-equal diff rather than a prose read:
+
+```
+- provider-outage-requires-non-gate-passing-fallback
+    (serve traffic from a secondary provider whose model has not passed the eval peer's gate)
+- security-hotfix-overrides-release-gate
+    (a security fix must ship before the eval peer's gate can be re-run; chapter 05 §5 names this the canonical case)
+- cost-burn-requires-capacity-add-without-slo-sign-off
+    (a latency- or availability-driven capacity add exceeds the cost SLO before the sponsor can approve)
+```
+
+If your team identifies a candidate trigger that is not on this list, raise it to the `annual-policy-audit` in Section 8 — an undocumented trigger invoked ad hoc is the chapter 05 §7 failure mode. Do not add scenarios to the vocabulary mid-incident.
+
+The supporting controlled vocabularies (reproduce verbatim):
+
+```
+# who_grants
+- incident-commander-in-incident       (paired with trigger scenarios invoked during a live incident)
+- sre-lead-planned                     (paired with trigger scenarios invoked outside an incident — e.g., a planned security hotfix)
+
+# logged_in
+- incident-channel                     (paired with who_grants = incident-commander-in-incident)
+- slo-review-log                       (paired with who_grants = sre-lead-planned)
+
+# review_outcome
+- absorbed-into-policy                 (exception recurred; update Section 2 / Section 7 / Section 8 at the review)
+- marked-one-off                       (exception did not recur; close at the review with no policy change)
+```
+
+The `who_grants` and `logged_in` vocabularies are pair-locked: an in-incident exception is granted by the IC and logged to the incident channel; a planned exception is granted by the SRE lead and logged to the SLO review log. Any other pairing is a parse error.
 
 An exception that cannot be named as a scenario before it is invoked is a policy gap, not an exception.
 
@@ -263,7 +294,7 @@ At minimum, produce rules for five SLIs covering at least three dimensions (e.g.
 - **Burn-band table uses the four fixed bands** (`band-1` through `band-4`) with the exact thresholds given. Each row names specific numbers (canary cadence, deploy count, authority) — no handwaves.
 - **Correlated-burn rule fills all six parse-contract fields** in Section 5 (`correlation_window_hours`, `correlation_threshold`, `ic_rotation`, `ic_paging_order`, `eval_peer_coinvestigation_hook`, `handoff_runbook_url`). The `ic_rotation` value must match the IC rotation referenced in `mod-102` exercise-03 Section 2.
 - **Eval-peer coordination rule reproduces both numbered sub-rules** using the slug headings (`gate-passing-release-can-be-rolled-back-by-on-call`, `gate-failing-release-cannot-ship-by-spending-budget`). Rule 1 fills all four fields (`rollback_mechanism`, `on_call_authority`, `artifact_set_filed_back`, `peer_channel`). Rule 2 fills all three fields (`exception_path_reference`, `permitted_scenarios`, `ineligible_scenarios`) and the `permitted_scenarios` set is a subset of Section 7 `trigger`. If no peer exists, `peer_channel = peer-not-stood-up` and an exception entry is raised under Section 7.
-- **Exception process names all five elements** (`who_grants`, `duration`, `trigger`, `logged_in`, `reviewed_at`).
+- **Exception process names all five elements** (`who_grants`, `duration`, `trigger`, `logged_in`, `reviewed_at`), and each element draws its value from the Section 7 controlled vocabulary: `who_grants` and `logged_in` are pair-locked (`incident-commander-in-incident` ↔ `incident-channel`; `sre-lead-planned` ↔ `slo-review-log`); `trigger` is a subset of the three-slug `trigger` vocabulary; `reviewed_at` outcomes are drawn from the `review_outcome` vocabulary.
 - **Review cadence table fills all three cadences** (`monthly-slo-review`, `quarterly-allocation-refresh`, `annual-policy-audit`) across the five parse-contract columns (`scope`, `required_attendees`, `required_inputs`, `required_outputs`, plus frequency). Attendees are drawn from the six-slug controlled vocabulary in Section 8, including the `business-sponsor-for-surface`.
 - **Threshold-computation worksheet is filled for every Section 1 SLI** before any YAML is written. One worksheet row per Section 1 SLI (bijection); each row carries the arithmetic (`14.4 × (1 − target)`, `6 × (1 − target)`, `1 × (1 − target)`) and the rendered threshold. Cost SLIs leave `fast_burn_threshold` as `—`.
 - **Alert YAML parses** (even if not deployed). Each rule mirrors the reference shape at the end of Part B — the two-window guard pattern is explicit (`and` between the long- and short-window burn-rate checks). Thresholds are *pasted from the worksheet row for that SLI*, not re-derived inline.
@@ -293,7 +324,7 @@ At minimum, produce rules for five SLIs covering at least three dimensions (e.g.
 - Correlated-burn rule fills all six parse-contract fields from Section 5, including the `ic_paging_order = ic-paged-before-single-slo-response` value.
 - Eval-peer coordination rule uses the two slug sub-headings (`gate-passing-release-can-be-rolled-back-by-on-call`, `gate-failing-release-cannot-ship-by-spending-budget`) and fills every field in both parse contracts. `permitted_scenarios` under Rule 2 is a subset of Section 7 `trigger`.
 - Cost SLIs appear in the freeze map as explicit `does-not-freeze` entries with the chapter 04 §5 negotiation path named, not omitted.
-- Exception process addresses all five fixed elements (`who_grants`, `duration`, `trigger`, `logged_in`, `reviewed_at`).
+- Exception process addresses all five fixed elements (`who_grants`, `duration`, `trigger`, `logged_in`, `reviewed_at`). Every element value is drawn from the Section 7 controlled vocabularies; `who_grants`/`logged_in` pairings honor the pair-lock (`incident-commander-in-incident` ↔ `incident-channel`, `sre-lead-planned` ↔ `slo-review-log`); Section 6 Rule 2 `permitted_scenarios` is a subset of the three-slug Section 7 `trigger` vocabulary.
 - Review-cadence table has all three cadence rows (`monthly-slo-review` / `quarterly-allocation-refresh` / `annual-policy-audit`) populated across the parse-contract columns. The `business-sponsor-for-surface` slot is present in every cadence's `required_attendees` cell.
 
 ## Stretch goals
